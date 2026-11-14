@@ -2,164 +2,124 @@ import { spawnSync } from 'node:child_process';
 import { getTweakById, getCatalog } from './state.js';
 
 class WindowsBackend {
-  getRegistry(hive, pathStr, name) {
+  _runPs(script) {
     try {
-      const psPath = `${hive}:\\${pathStr}`;
-      const cmd = `(Get-ItemProperty -LiteralPath '${psPath}' -Name '${name}' -ErrorAction Stop).'${name}'`;
-      const res = spawnSync('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', cmd], { encoding: 'utf8' });
-      if (res.status === 0 && res.stdout.trim() !== '') {
-        return res.stdout.trim();
-      }
-      return null;
-    } catch {
-      return null;
+      const res = spawnSync('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', '-'], {
+        input: script,
+        encoding: 'utf8'
+      });
+      return { status: res.status, stdout: res.stdout || '', stderr: res.stderr || '' };
+    } catch (e) {
+      return { status: 1, stdout: '', stderr: e.message };
     }
+  }
+
+  getRegistry(hive, pathStr, name) {
+    const script = `(Get-ItemProperty -LiteralPath '${hive}:\\${pathStr}' -Name '${name}' -ErrorAction Stop).'${name}'`;
+    const res = this._runPs(script);
+    if (res.status === 0 && res.stdout.trim() !== '') {
+      return res.stdout.trim();
+    }
+    return null;
   }
 
   setRegistry(hive, pathStr, name, type, value) {
-    try {
-      const psPath = `${hive}:\\${pathStr}`;
-      let val = value;
-      let regType = type || 'DWORD';
-      if (regType === 'SZ') regType = 'String';
-      else if (regType === 'DWORD') regType = 'DWord';
-      else if (regType === 'QWORD') regType = 'QWord';
-      else if (regType === 'MULTI_SZ') regType = 'MultiString';
+    let regType = type || 'DWORD';
+    if (regType === 'SZ') regType = 'String';
+    else if (regType === 'DWORD') regType = 'DWord';
+    else if (regType === 'QWORD') regType = 'QWord';
+    else if (regType === 'MULTI_SZ') regType = 'MultiString';
 
-      const script = `
-        $path = '${psPath}'
-        if (-not (Test-Path -LiteralPath $path)) {
-          New-Item -Path $path -Force | Out-Null
-        }
-        New-ItemProperty -LiteralPath $path -Name '${name}' -Value '${val}' -PropertyType '${regType}' -Force -ErrorAction Stop | Out-Null
-      `;
-      const res = spawnSync('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', script], { encoding: 'utf8' });
-      return res.status === 0;
-    } catch {
-      return false;
-    }
+    const script = `
+      $path = '${hive}:\\${pathStr}'
+      if (-not (Test-Path -LiteralPath $path)) {
+        New-Item -Path $path -Force | Out-Null
+      }
+      New-ItemProperty -LiteralPath $path -Name '${name}' -Value '${value}' -PropertyType '${regType}' -Force -ErrorAction Stop | Out-Null
+    `;
+    const res = this._runPs(script);
+    return res.status === 0;
   }
 
   deleteRegistry(hive, pathStr, name) {
-    try {
-      const psPath = `${hive}:\\${pathStr}`;
-      const script = `
-        $path = '${psPath}'
-        if (Test-Path -LiteralPath $path) {
-          Remove-ItemProperty -LiteralPath $path -Name '${name}' -Force -ErrorAction SilentlyContinue | Out-Null
-        }
-      `;
-      const res = spawnSync('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', script], { encoding: 'utf8' });
-      return res.status === 0;
-    } catch {
-      return false;
-    }
+    const script = `
+      $path = '${hive}:\\${pathStr}'
+      if (Test-Path -LiteralPath $path) {
+        Remove-ItemProperty -LiteralPath $path -Name '${name}' -Force -ErrorAction SilentlyContinue | Out-Null
+      }
+    `;
+    const res = this._runPs(script);
+    return res.status === 0;
   }
 
   setRegistryInterfaces(name, type, value) {
-    try {
-      let regType = type === 'SZ' ? 'String' : 'DWord';
-      const script = `
-        Get-ChildItem 'HKLM:\\SYSTEM\\CurrentControlSet\\Services\\Tcpip\\Parameters\\Interfaces' -ErrorAction SilentlyContinue | ForEach-Object {
-          New-ItemProperty -LiteralPath $_.PSPath -Name '${name}' -Value '${value}' -PropertyType '${regType}' -Force -ErrorAction SilentlyContinue | Out-Null
-        }
-      `;
-      const res = spawnSync('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', script]);
-      return res.status === 0;
-    } catch {
-      return false;
-    }
+    let regType = type === 'SZ' ? 'String' : 'DWord';
+    const script = `
+      Get-ChildItem 'HKLM:\\SYSTEM\\CurrentControlSet\\Services\\Tcpip\\Parameters\\Interfaces' -ErrorAction SilentlyContinue | ForEach-Object {
+        New-ItemProperty -LiteralPath $_.PSPath -Name '${name}' -Value '${value}' -PropertyType '${regType}' -Force -ErrorAction SilentlyContinue | Out-Null
+      }
+    `;
+    const res = this._runPs(script);
+    return res.status === 0;
   }
 
   deleteRegistryInterfaces(name) {
-    try {
-      const script = `
-        Get-ChildItem 'HKLM:\\SYSTEM\\CurrentControlSet\\Services\\Tcpip\\Parameters\\Interfaces' -ErrorAction SilentlyContinue | ForEach-Object {
-          Remove-ItemProperty -LiteralPath $_.PSPath -Name '${name}' -Force -ErrorAction SilentlyContinue | Out-Null
-        }
-      `;
-      const res = spawnSync('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', script]);
-      return res.status === 0;
-    } catch {
-      return false;
-    }
+    const script = `
+      Get-ChildItem 'HKLM:\\SYSTEM\\CurrentControlSet\\Services\\Tcpip\\Parameters\\Interfaces' -ErrorAction SilentlyContinue | ForEach-Object {
+        Remove-ItemProperty -LiteralPath $_.PSPath -Name '${name}' -Force -ErrorAction SilentlyContinue | Out-Null
+      }
+    `;
+    const res = this._runPs(script);
+    return res.status === 0;
   }
 
   getServiceStartup(name) {
-    try {
-      const cmd = `(Get-Service -Name '${name}' -ErrorAction Stop).StartType`;
-      const res = spawnSync('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', cmd], { encoding: 'utf8' });
-      if (res.status === 0) return res.stdout.trim();
-      return null;
-    } catch {
-      return null;
-    }
+    const script = `(Get-Service -Name '${name}' -ErrorAction Stop).StartType`;
+    const res = this._runPs(script);
+    if (res.status === 0) return res.stdout.trim();
+    return null;
   }
 
   setServiceStartup(name, startup) {
-    try {
-      let st = startup;
-      if (st.toLowerCase() === 'disabled') st = 'Disabled';
-      else if (st.toLowerCase() === 'manual') st = 'Manual';
-      else if (st.toLowerCase() === 'auto' || st.toLowerCase() === 'automatic') st = 'Automatic';
+    let st = startup;
+    if (st.toLowerCase() === 'disabled') st = 'Disabled';
+    else if (st.toLowerCase() === 'manual') st = 'Manual';
+    else if (st.toLowerCase() === 'auto' || st.toLowerCase() === 'automatic') st = 'Automatic';
 
-      const cmd = `Set-Service -Name '${name}' -StartupType '${st}' -ErrorAction Stop`;
-      const res = spawnSync('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', cmd], { encoding: 'utf8' });
-      return res.status === 0;
-    } catch {
-      return false;
-    }
+    const script = `Set-Service -Name '${name}' -StartupType '${st}' -ErrorAction Stop`;
+    const res = this._runPs(script);
+    return res.status === 0;
   }
 
   setBcd(key, value) {
-    try {
-      const cmd = value !== undefined ? `bcdedit /set ${key} ${value}` : `bcdedit /deletevalue ${key}`;
-      const res = spawnSync('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', cmd]);
-      return res.status === 0;
-    } catch {
-      return false;
-    }
+    const script = value !== undefined ? `bcdedit /set ${key} ${value}` : `bcdedit /deletevalue ${key}`;
+    const res = this._runPs(script);
+    return res.status === 0;
   }
 
   checkBcd(key, expected) {
-    try {
-      const cmd = `(bcdedit /enum {current}) -match '${key}\\s+${expected}'`;
-      const res = spawnSync('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', cmd], { encoding: 'utf8' });
-      return res.status === 0 && res.stdout.trim() === 'True';
-    } catch {
-      return false;
-    }
+    const script = `(bcdedit /enum {current}) -match '${key}\\s+${expected}'`;
+    const res = this._runPs(script);
+    return res.status === 0 && res.stdout.trim() === 'True';
   }
 
   setScheduledTask(taskPath, enable) {
-    try {
-      const cmd = enable
-        ? `Enable-ScheduledTask -TaskName '${taskPath}' -ErrorAction SilentlyContinue`
-        : `Disable-ScheduledTask -TaskName '${taskPath}' -ErrorAction SilentlyContinue`;
-      const res = spawnSync('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', cmd]);
-      return res.status === 0;
-    } catch {
-      return false;
-    }
+    const script = enable
+      ? `Enable-ScheduledTask -TaskName '${taskPath}' -ErrorAction SilentlyContinue`
+      : `Disable-ScheduledTask -TaskName '${taskPath}' -ErrorAction SilentlyContinue`;
+    const res = this._runPs(script);
+    return res.status === 0;
   }
 
   setAcSetting(subgroup, setting, value) {
-    try {
-      const cmd = `powercfg /setacvalueindex SCHEME_CURRENT ${subgroup} ${setting} ${value}; powercfg /setactive SCHEME_CURRENT`;
-      const res = spawnSync('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', cmd]);
-      return res.status === 0;
-    } catch {
-      return false;
-    }
+    const script = `powercfg /setacvalueindex SCHEME_CURRENT ${subgroup} ${setting} ${value}; powercfg /setactive SCHEME_CURRENT`;
+    const res = this._runPs(script);
+    return res.status === 0;
   }
 
   runCommand(cmdStr) {
-    try {
-      const res = spawnSync('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', cmdStr], { encoding: 'utf8' });
-      return { success: res.status === 0, output: res.stdout, error: res.stderr };
-    } catch (e) {
-      return { success: false, error: e.message };
-    }
+    const res = this._runPs(cmdStr);
+    return { success: res.status === 0, output: res.stdout, error: res.stderr };
   }
 }
 
