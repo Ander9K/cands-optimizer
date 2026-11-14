@@ -164,7 +164,6 @@ function setHealth(score, bad) {
   } else {
     arc.style.strokeDashoffset = offset;
   }
-  arc.classList.toggle('warn', score < 85 && score >= 70);
   arc.classList.toggle('bad', score < 70);
   $('#health-pct').textContent = `${score} %`;
   $('#health-ring').setAttribute('aria-label', `Salud del sistema: ${score} por ciento`);

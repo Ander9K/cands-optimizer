@@ -132,7 +132,6 @@ h2 { font-size: 28px; font-weight: 700; letter-spacing: -.3px; line-height: 1.2;
 .ring circle { fill: none; stroke-width: 8; }
 .ring-track { stroke: #3a3a3a; }
 .ring-value { stroke: #dcdcdc; stroke-linecap: round; stroke-dasharray: 326.7; stroke-dashoffset: 326.7; transition: stroke-dashoffset 700ms var(--ease), stroke var(--t-med); }
-.ring-value.warn { stroke: var(--warn); }
 .ring-value.bad { stroke: var(--bad); }
 .ring-label { position: absolute; inset: 0; display: grid; place-items: center; font-size: 34px; font-weight: 700; letter-spacing: -.5px; }
 
