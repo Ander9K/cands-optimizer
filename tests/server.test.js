@@ -206,4 +206,58 @@ describe('Server REST API & Security Shield', () => {
       assert.ok(data.findings.length > 0);
     });
   });
+
+  describe('game center settings and profiles', () => {
+    const post = (p, body, auth = true) => fetch(`${baseUrl}${p}`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', ...(auth ? { 'X-Auth-Token': token } : {}) },
+      body: JSON.stringify(body)
+    });
+    const stateFile = () => JSON.parse(fs.readFileSync(path.join(tempDir, 'state.json'), 'utf8'));
+
+    test('GET /api/booster/status exposes settings, detected games and profiles', async () => {
+      const data = await (await fetch(`${baseUrl}/api/booster/status`)).json();
+      assert.deepEqual(data.settings, { autoDetect: true, autoOptimizeKnown: true, timerBoost: true });
+      assert.ok(Array.isArray(data.detected));
+      assert.ok(Array.isArray(data.customGames));
+      assert.ok(data.knownCount > 5);
+    });
+
+    test('POST /api/booster/settings requires the token', async () => {
+      assert.equal((await post('/api/booster/settings', { timerBoost: false }, false)).status, 401);
+    });
+
+    test('POST /api/booster/settings validates input', async () => {
+      assert.equal((await post('/api/booster/settings', { timerBoost: 'yes' })).status, 400);
+      assert.equal((await post('/api/booster/settings', { nope: true })).status, 400);
+      assert.equal((await post('/api/booster/settings', {})).status, 400);
+    });
+
+    test('POST /api/booster/settings applies, returns and persists the new settings', async () => {
+      const res = await post('/api/booster/settings', { timerBoost: false, autoOptimizeKnown: false });
+      assert.equal(res.status, 200);
+      const data = await res.json();
+      assert.equal(data.settings.timerBoost, false);
+      assert.equal(data.settings.autoOptimizeKnown, false);
+      assert.equal(data.settings.autoDetect, true);
+      assert.equal(stateFile().settings.timerBoost, false);
+      const status = await (await fetch(`${baseUrl}/api/booster/status`)).json();
+      assert.equal(status.settings.autoOptimizeKnown, false);
+      await post('/api/booster/settings', { timerBoost: true, autoOptimizeKnown: true });
+    });
+
+    test('added games are persisted and can be removed', async () => {
+      const add = await post('/api/booster/game', { exe: 'Persistente.exe' });
+      assert.equal(add.status, 200);
+      assert.ok(stateFile().customGames.includes('Persistente.exe'));
+      const dup = await post('/api/booster/game', { exe: 'persistente.EXE' });
+      assert.equal(dup.status, 409);
+
+      assert.equal((await post('/api/booster/game/remove', { exe: 'Persistente.exe' }, false)).status, 401);
+      const rm = await post('/api/booster/game/remove', { exe: 'persistente.exe' });
+      assert.equal(rm.status, 200);
+      assert.ok(!stateFile().customGames.includes('Persistente.exe'));
+      assert.equal((await post('/api/booster/game/remove', { exe: 'persistente.exe' })).status, 404);
+    });
+  });
 });

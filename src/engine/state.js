@@ -128,4 +128,35 @@ export class StateManager {
   getHistory() {
     return this.state.history || [];
   }
+
+  getSettings() {
+    return { autoDetect: true, autoOptimizeKnown: true, timerBoost: true, ...(this.state.settings || {}) };
+  }
+
+  updateSettings(patch) {
+    this.state.settings = { ...this.getSettings(), ...patch };
+    this._save();
+    return this.getSettings();
+  }
+
+  getCustomGames() {
+    return Array.isArray(this.state.customGames) ? [...this.state.customGames] : [];
+  }
+
+  addCustomGame(name) {
+    const list = this.getCustomGames();
+    if (list.some((g) => g.toLowerCase() === name.toLowerCase())) return false;
+    this.state.customGames = [...list, name];
+    this._save();
+    return true;
+  }
+
+  removeCustomGame(name) {
+    const list = this.getCustomGames();
+    const next = list.filter((g) => g.toLowerCase() !== name.toLowerCase());
+    if (next.length === list.length) return false;
+    this.state.customGames = next;
+    this._save();
+    return true;
+  }
 }

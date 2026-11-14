@@ -113,24 +113,52 @@ class WindowsProcessApi {
 export class GameBooster {
   constructor(options = {}) {
     this.processApi = options.processApi || new WindowsProcessApi();
-    this.customGames = new Set(options.customGames || []);
+    this.profiles = new Map(); // lower-case exe -> original name (games the user added)
+    (options.customGames || []).forEach((g) => this.addGame(g));
+    this.settings = {
+      autoOptimizeKnown: options.autoOptimizeKnown !== false,
+      timerBoost: options.timerBoost !== false
+    };
+    this.enabled = options.enabled !== false;
     this.activeBoosted = new Map(); // pid -> { name, boostedAt }
     this.isTimerBoosted = false;
     this.pollInterval = null;
   }
 
+  configure(patch = {}) {
+    if (typeof patch.autoOptimizeKnown === 'boolean') this.settings.autoOptimizeKnown = patch.autoOptimizeKnown;
+    if (typeof patch.timerBoost === 'boolean') this.settings.timerBoost = patch.timerBoost;
+  }
+
+  // Turning detection off stops polling and releases everything we changed.
+  setEnabled(on) {
+    this.enabled = Boolean(on);
+    if (!this.enabled) this.stop();
+  }
+
   addGame(exeName) {
-    if (exeName && exeName.toLowerCase().endsWith('.exe')) {
-      this.customGames.add(exeName);
-    }
+    const name = typeof exeName === 'string' ? exeName.trim() : '';
+    if (!name.toLowerCase().endsWith('.exe')) return false;
+    const key = name.toLowerCase();
+    if (this.profiles.has(key)) return false;
+    this.profiles.set(key, name);
+    return true;
   }
 
   removeGame(exeName) {
-    this.customGames.delete(exeName);
+    return this.profiles.delete(String(exeName || '').trim().toLowerCase());
+  }
+
+  getCustomGames() {
+    return Array.from(this.profiles.values());
+  }
+
+  getKnownGames() {
+    return [...DEFAULT_GAMES];
   }
 
   getGameCatalog() {
-    return Array.from(new Set([...DEFAULT_GAMES, ...this.customGames]));
+    return Array.from(new Set([...DEFAULT_GAMES, ...this.profiles.values()]));
   }
 
   calculateAffinityMask(logicalCores = os.cpus().length, options = { excludeCore0: true }) {
@@ -148,56 +176,53 @@ export class GameBooster {
 
   async scanAndOptimize() {
     const running = this.processApi.runningProcesses || (this.processApi.getRunningProcesses ? this.processApi.getRunningProcesses() : []);
-    const knownGames = new Set(this.getGameCatalog().map(g => g.toLowerCase()));
+    const known = new Set(DEFAULT_GAMES.map((g) => g.toLowerCase()));
 
-    const currentGamesInSystem = [];
-    const currentPids = new Set();
+    const detected = [];
+    const optimizedPids = new Set();
 
     for (const proc of running) {
-      if (knownGames.has(proc.name.toLowerCase())) {
-        currentGamesInSystem.push(proc);
-        currentPids.add(proc.pid);
+      const key = proc.name.toLowerCase();
+      const profiled = this.profiles.has(key);
+      if (!profiled && !known.has(key)) continue;
 
-        // Boost if not already boosted
-        if (!this.activeBoosted.has(proc.pid)) {
-          this.processApi.setPriority(proc.pid, 'High');
-          const mask = this.calculateAffinityMask();
-          this.processApi.setAffinity(proc.pid, mask);
-          this.processApi.trimWorkingSet(proc.pid);
+      const optimize = this.enabled && (profiled || this.settings.autoOptimizeKnown);
+      detected.push({ pid: proc.pid, name: proc.name, profiled, optimized: optimize });
+      if (!optimize) continue;
 
-          this.activeBoosted.set(proc.pid, {
-            name: proc.name,
-            pid: proc.pid,
-            boostedAt: Date.now()
-          });
-        }
+      optimizedPids.add(proc.pid);
+      if (!this.activeBoosted.has(proc.pid)) {
+        this.processApi.setPriority(proc.pid, 'High');
+        this.processApi.setAffinity(proc.pid, this.calculateAffinityMask());
+        this.processApi.trimWorkingSet(proc.pid);
+        this.activeBoosted.set(proc.pid, { name: proc.name, pid: proc.pid, boostedAt: Date.now() });
       }
     }
 
-    // Check for exited games
-    for (const [pid, info] of this.activeBoosted.entries()) {
-      if (!currentPids.has(pid)) {
-        this.activeBoosted.delete(pid);
-      }
+    // Forget games that exited (or are no longer eligible)
+    for (const pid of Array.from(this.activeBoosted.keys())) {
+      if (!optimizedPids.has(pid)) this.activeBoosted.delete(pid);
     }
 
-    // Timer management: if at least 1 game is running, keep 0.5ms timer active
-    if (this.activeBoosted.size > 0 && !this.isTimerBoosted) {
+    // Timer: 0.5 ms only while at least one game is being optimized and the setting is on
+    const wantTimer = this.settings.timerBoost && this.activeBoosted.size > 0;
+    if (wantTimer && !this.isTimerBoosted) {
       this.processApi.setTimer(0.5);
       this.isTimerBoosted = true;
-    } else if (this.activeBoosted.size === 0 && this.isTimerBoosted) {
+    } else if (!wantTimer && this.isTimerBoosted) {
       this.processApi.setTimer(1.0);
       this.isTimerBoosted = false;
     }
 
     return {
       activeGames: Array.from(this.activeBoosted.values()),
+      detected,
       timerResolution: this.isTimerBoosted ? 0.5 : 1.0
     };
   }
 
   start(intervalMs = 3000) {
-    if (this.pollInterval) return;
+    if (this.pollInterval || !this.enabled) return;
     this.pollInterval = setInterval(() => {
       this.scanAndOptimize();
     }, intervalMs);

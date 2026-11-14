@@ -45,7 +45,11 @@ export async function createServer(options = {}) {
     }, 10000);
   }
 
-  // Start game booster background loop
+  // Restore persisted Game Center settings and profiles, then start the background loop
+  const persisted = stateManager.getSettings();
+  gameBooster.configure(persisted);
+  stateManager.getCustomGames().forEach((g) => gameBooster.addGame(g));
+  gameBooster.setEnabled(persisted.autoDetect);
   if (!options.disableBooster) {
     gameBooster.start();
   }
@@ -191,8 +195,29 @@ export async function createServer(options = {}) {
         const scan = await gameBooster.scanAndOptimize();
         sendJson(200, {
           ...scan,
-          catalog: gameBooster.getGameCatalog()
+          catalog: gameBooster.getGameCatalog(),
+          settings: stateManager.getSettings(),
+          customGames: gameBooster.getCustomGames(),
+          knownCount: gameBooster.getKnownGames().length
         });
+        return;
+      }
+
+      if (pathname === '/api/booster/settings' && method === 'POST') {
+        const body = await readJson();
+        const allowed = ['autoDetect', 'autoOptimizeKnown', 'timerBoost'];
+        const keys = Object.keys(body);
+        if (!keys.length || keys.some((k) => !allowed.includes(k) || typeof body[k] !== 'boolean')) {
+          sendJson(400, { error: 'Ajustes no válidos.' });
+          return;
+        }
+        const settings = stateManager.updateSettings(body);
+        gameBooster.configure(settings);
+        if ('autoDetect' in body) {
+          gameBooster.setEnabled(settings.autoDetect);
+          if (settings.autoDetect && !options.disableBooster) gameBooster.start();
+        }
+        sendJson(200, { success: true, settings });
         return;
       }
 
@@ -203,8 +228,26 @@ export async function createServer(options = {}) {
           sendJson(400, { error: 'Nombre de ejecutable no válido (debe terminar en .exe)' });
           return;
         }
-        gameBooster.addGame(name);
-        sendJson(200, { success: true, exe: name, catalog: gameBooster.getGameCatalog() });
+        const added = gameBooster.addGame(name);
+        stateManager.addCustomGame(name);
+        if (!added) {
+          sendJson(409, { error: `${name} ya está en la lista.` });
+          return;
+        }
+        sendJson(200, { success: true, exe: name, catalog: gameBooster.getGameCatalog(), customGames: gameBooster.getCustomGames() });
+        return;
+      }
+
+      if (pathname === '/api/booster/game/remove' && method === 'POST') {
+        const { exe } = await readJson();
+        const name = typeof exe === 'string' ? exe.trim() : '';
+        const removed = gameBooster.removeGame(name);
+        stateManager.removeCustomGame(name);
+        if (!removed) {
+          sendJson(404, { error: 'Ese juego no está en la lista.' });
+          return;
+        }
+        sendJson(200, { success: true, customGames: gameBooster.getCustomGames() });
         return;
       }
 

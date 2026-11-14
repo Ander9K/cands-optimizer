@@ -45,6 +45,10 @@
       <symbol id="i-list-check" viewBox="0 0 24 24"><path d="M10 6h10M10 12h10M10 18h10"/><path d="m3.5 6 1.5 1.5L7.5 5M3.5 12l1.5 1.5L7.5 11M3.5 18l1.5 1.5L7.5 17"/></symbol>
       <symbol id="i-arrows" viewBox="0 0 24 24"><path d="M7 4v16M4 7l3-3 3 3M17 20V4M14 17l3 3 3-3"/></symbol>
       <symbol id="i-signal" viewBox="0 0 24 24"><path d="M4 20v-4M9 20v-8M14 20V8M19 20V4"/></symbol>
+      <symbol id="i-folder" viewBox="0 0 24 24"><path d="M3 7a2 2 0 0 1 2-2h4l2 2.5h8a2 2 0 0 1 2 2V17a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></symbol>
+      <symbol id="i-tick" viewBox="0 0 24 24"><path d="m5 12.5 4.5 4.5L19 7.5"/></symbol>
+      <symbol id="i-refresh" viewBox="0 0 24 24"><path d="M20 11a8 8 0 1 0-2.3 5.7"/><path d="M20 4v7h-7"/></symbol>
+      <symbol id="i-trash" viewBox="0 0 24 24"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v6M14 11v6"/></symbol>
       <symbol id="i-brand" viewBox="0 0 48 40"><path d="M16 5h29l-4 8.5H20c-3 0-4.3 1.2-4.3 3.7v5.6c0 2.5 1.3 3.7 4.3 3.7h21l-4 8.5H16C9 35 5 31 5 24.5v-9C5 9 9 5 16 5z" fill="currentColor" stroke="none"/></symbol>
     </defs>
   </svg>
@@ -168,28 +172,51 @@
         <!-- CENTRO DE JUEGOS -->
         <section id="view-gamecenter" class="view" hidden aria-labelledby="h-gamecenter">
           <h1 id="h-gamecenter">Centro de juegos</h1>
-          <p class="lead">Al detectar un juego abierto se aplica prioridad alta, afinidad de CPU, temporizador de 0.5 ms y se libera memoria. Al cerrarlo, todo vuelve a la normalidad.</p>
+          <p class="lead">Cands Optimizer reconoce tus juegos y los optimiza al abrirlos. Cuando los cierras, todo vuelve a como estaba.</p>
 
-          <div class="card">
-            <div class="row-between">
+          <div class="card settings">
+            <div class="setting">
               <div>
-                <h3 class="card-title">Auto-booster</h3>
-                <p class="muted">Revisa los procesos cada 3 segundos.</p>
+                <label class="setting-title" for="set-autoDetect">Detectar juegos mientras Cands Optimizer está abierto</label>
+                <p class="muted">Reconoce <span id="known-count">–</span> juegos conocidos y los que añadas. Revisa los procesos cada 3 segundos.</p>
               </div>
-              <span class="badge" id="booster-badge">En espera</span>
+              <label class="switch"><input type="checkbox" role="switch" id="set-autoDetect" data-setting="autoDetect"><span class="track"></span></label>
             </div>
-            <div class="stack" id="active-games-list" aria-live="polite"></div>
-          </div>
+            <div class="setting">
+              <div>
+                <label class="setting-title" for="set-autoOptimizeKnown">Optimizar automáticamente los juegos conocidos</label>
+                <p class="muted">Cada juego recibe prioridad alta, deja el núcleo 0 libre para el sistema y libera memoria. Si lo desactivas, solo se optimizan los de tu lista de perfiles.</p>
+              </div>
+              <label class="switch"><input type="checkbox" role="switch" id="set-autoOptimizeKnown" data-setting="autoOptimizeKnown"><span class="track"></span></label>
+            </div>
+            <div class="setting">
+              <div>
+                <label class="setting-title" for="set-timerBoost">Temporizador de 0,5 ms mientras juegas</label>
+                <p class="muted">Reduce el intervalo del reloj de Windows mientras haya un juego optimizándose. Vuelve a 1 ms al cerrarlo.</p>
+              </div>
+              <label class="switch"><input type="checkbox" role="switch" id="set-timerBoost" data-setting="timerBoost"><span class="track"></span></label>
+            </div>
 
-          <div class="card">
-            <h3 class="card-title">Añadir juego</h3>
-            <p class="muted">Nombre del ejecutable. Se recuerda hasta que cierres la aplicación.</p>
-            <form class="row" id="add-game-form">
-              <label for="custom-game-input" class="sr-only">Ejecutable</label>
-              <input type="text" id="custom-game-input" class="input" placeholder="MiJuego.exe" autocomplete="off" spellcheck="false">
-              <button type="submit" class="btn btn-light">Añadir</button>
+            <form class="add-game" id="add-game-form">
+              <input type="file" id="game-file" accept=".exe" hidden>
+              <button type="button" class="btn btn-light" id="btn-pick-exe"><svg class="ic" aria-hidden="true"><use href="#i-folder"/></svg>Elegir .exe del juego…</button>
+              <label for="custom-game-input" class="sr-only">Nombre del ejecutable</label>
+              <input type="text" id="custom-game-input" class="input" placeholder="o escribe el nombre: juego.exe" autocomplete="off" spellcheck="false">
+              <button type="submit" class="btn btn-outline"><svg class="ic" aria-hidden="true"><use href="#i-tick"/></svg>Añadir</button>
             </form>
           </div>
+
+          <div class="section-head">
+            <h2 class="section-title">Juegos abiertos ahora</h2>
+            <button class="btn btn-ghost btn-sm" id="btn-rescan"><svg class="ic ic-sm" aria-hidden="true"><use href="#i-refresh"/></svg><span>Buscar otra vez</span></button>
+          </div>
+          <div class="list" id="open-games" aria-live="polite"></div>
+
+          <div class="section-head"><h2 class="section-title">Sesiones activas</h2></div>
+          <div class="list" id="sessions" aria-live="polite"></div>
+
+          <div class="section-head"><h2 class="section-title">Perfiles</h2></div>
+          <div class="list" id="profiles"></div>
         </section>
 
         <!-- LIMPIEZA -->

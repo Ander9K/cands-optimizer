@@ -383,34 +383,120 @@ function renderCatalog() {
 $('#catalog-search').addEventListener('input', (e) => { searchQuery = e.target.value.trim(); renderCatalog(); });
 
 /* ---------- game center ---------- */
-async function loadGameCenter() {
-  const data = await api('/api/booster/status');
-  const list = $('#active-games-list');
-  const badge = $('#booster-badge');
-  const games = data.activeGames || [];
-  if (games.length) {
-    badge.textContent = `Optimizando ${games.length}`;
-    badge.className = 'badge ok';
-    list.innerHTML = games.map((g) =>
-      `<div class="alert ok">${icon('check')}<div><strong>${escapeHtml(g.name)}</strong> — prioridad alta, temporizador 0.5 ms y memoria liberada.</div></div>`).join('');
-  } else {
-    badge.textContent = 'En espera';
-    badge.className = 'badge';
-    list.innerHTML = '<div class="empty">No hay ningún juego en ejecución. Al abrir uno reconocido se optimizará solo.</div>';
-  }
+function agoText(ts) {
+  const s = Math.max(0, Math.round((Date.now() - ts) / 1000));
+  if (s < 60) return 'hace unos segundos';
+  const m = Math.round(s / 60);
+  if (m < 60) return `hace ${m} min`;
+  return `hace ${Math.floor(m / 60)} h ${m % 60} min`;
 }
 
-$('#add-game-form').addEventListener('submit', async (e) => {
-  e.preventDefault();
-  const input = $('#custom-game-input');
-  const res = await api('/api/booster/game', 'POST', { exe: input.value.trim() });
-  if (res.success) {
-    showToast('Juego añadido', `${res.exe} se optimizará cuando se abra.`, 'success');
-    input.value = '';
-  } else {
-    showToast('Ejecutable no válido', res.error || 'Debe terminar en .exe', 'error');
-    input.focus();
+function whyNotOptimized(g, s) {
+  if (!s.autoDetect) return 'La detección está desactivada.';
+  if (!g.profiled && !s.autoOptimizeKnown) return 'La optimización automática está desactivada. Añade un perfil para optimizarlo siempre.';
+  return '';
+}
+
+async function loadGameCenter() {
+  const data = await api('/api/booster/status');
+  if (!data.settings) { showToast('No se pudo leer el estado', data.error || 'Error desconocido', 'error'); return; }
+  const s = data.settings;
+  $$('[data-setting]').forEach((i) => { i.checked = Boolean(s[i.dataset.setting]); });
+  $('#known-count').textContent = data.knownCount;
+
+  const open = $('#open-games');
+  open.innerHTML = data.detected.length ? '' : '<p class="empty-text">No se detecta ningún juego abierto. Si tu juego no aparece, ábrelo en primer plano y pulsa «Buscar otra vez», o elige su .exe arriba.</p>';
+  data.detected.forEach((g) => {
+    const row = document.createElement('div');
+    row.className = 'item';
+    row.innerHTML = `
+      <div class="item-main">
+        <div class="item-title">${escapeHtml(g.name)}${g.profiled ? '<span class="badge">Perfil</span>' : ''}${g.optimized ? '<span class="badge ok">Optimizado</span>' : '<span class="badge">Sin optimizar</span>'}</div>
+        <div class="item-desc">PID ${Number(g.pid)}${g.optimized ? '' : ` · ${escapeHtml(whyNotOptimized(g, s))}`}</div>
+      </div>`;
+    open.appendChild(row);
+  });
+
+  const sess = $('#sessions');
+  sess.innerHTML = data.activeGames.length ? '' : '<p class="empty-text">Ningún juego optimizado está abierto ahora.</p>';
+  data.activeGames.forEach((g) => {
+    const tags = ['Prioridad alta', 'Núcleo 0 libre', 'Memoria liberada'];
+    if (data.timerResolution === 0.5) tags.push('Temporizador 0,5 ms');
+    const row = document.createElement('div');
+    row.className = 'item';
+    row.innerHTML = `
+      <div class="item-main">
+        <div class="item-title">${escapeHtml(g.name)}<span class="badge ok">Activo</span></div>
+        <div class="item-desc">Optimizado ${agoText(g.boostedAt)}</div>
+        <div class="tags">${tags.map((t) => `<span class="badge">${t}</span>`).join('')}</div>
+      </div>`;
+    sess.appendChild(row);
+  });
+
+  const prof = $('#profiles');
+  prof.innerHTML = data.customGames.length ? '' : '<p class="empty-text">Todavía no hay perfiles. Elige un .exe o escribe su nombre para añadir un juego: los de esta lista siempre se optimizan al abrirse, aunque desactives la optimización automática.</p>';
+  data.customGames.forEach((name) => {
+    const row = document.createElement('div');
+    row.className = 'item';
+    row.innerHTML = `
+      <div class="item-main">
+        <div class="item-title">${escapeHtml(name)}</div>
+        <div class="item-desc">Se optimiza siempre que se abra.</div>
+      </div>
+      <button class="icon-btn" aria-label="Quitar ${escapeHtml(name)}" title="Quitar">${icon('trash')}</button>`;
+    $('button', row).addEventListener('click', async () => {
+      const res = await api('/api/booster/game/remove', 'POST', { exe: name });
+      if (res.success) { showToast('Perfil eliminado', name, 'info'); loadGameCenter(); }
+      else showToast('No se pudo quitar', res.error || 'Error desconocido', 'error');
+    });
+    prof.appendChild(row);
+  });
+}
+
+$$('[data-setting]').forEach((input) => input.addEventListener('change', async () => {
+  const want = input.checked;
+  input.disabled = true;
+  const res = await api('/api/booster/settings', 'POST', { [input.dataset.setting]: want });
+  input.disabled = false;
+  if (!res.success) {
+    input.checked = !want;
+    showToast('No se pudo guardar el ajuste', res.error || 'Error desconocido', 'error');
+    return;
   }
+  loadGameCenter();
+}));
+
+$('#btn-rescan').addEventListener('click', async () => {
+  const btn = $('#btn-rescan');
+  btn.disabled = true;
+  $('span', btn).textContent = 'Buscando…';
+  await loadGameCenter();
+  btn.disabled = false;
+  $('span', btn).textContent = 'Buscar otra vez';
+});
+
+async function addGameProfile(name) {
+  const res = await api('/api/booster/game', 'POST', { exe: name });
+  if (res.success) {
+    showToast('Perfil añadido', `${res.exe} se optimizará siempre que se abra.`, 'success');
+    $('#custom-game-input').value = '';
+    loadGameCenter();
+    return;
+  }
+  const dup = /ya está/i.test(res.error || '');
+  showToast(dup ? 'Ya está en la lista' : 'Ejecutable no válido', res.error || 'Debe terminar en .exe', dup ? 'info' : 'error');
+  $('#custom-game-input').focus();
+}
+
+$('#add-game-form').addEventListener('submit', (e) => {
+  e.preventDefault();
+  addGameProfile($('#custom-game-input').value.trim());
+});
+$('#btn-pick-exe').addEventListener('click', () => $('#game-file').click());
+$('#game-file').addEventListener('change', (e) => {
+  const file = e.target.files[0];
+  e.target.value = '';
+  if (file) addGameProfile(file.name); // the browser only exposes the file name, which is all we match on
 });
 
 /* ---------- cleaner ---------- */

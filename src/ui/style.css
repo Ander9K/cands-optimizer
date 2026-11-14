@@ -325,6 +325,21 @@ select.input { color-scheme: dark; }
 .net-pair .list { margin-top: 14px; }
 @media (max-width: 900px) { .metrics { grid-template-columns: repeat(2, 1fr); } }
 
+/* Game center */
+.settings { padding: 18px 24px 20px; }
+.setting { display: flex; align-items: center; justify-content: space-between; gap: 28px; padding: 9px 0; }
+.setting-title { display: block; font-weight: 600; font-size: 16px; cursor: pointer; }
+.setting .muted { font-size: 14px; max-width: 80ch; margin-top: 1px; }
+.add-game { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; margin-top: 10px; padding-top: 16px; border-top: 1px solid var(--border); }
+.add-game .input { flex: 1 1 220px; max-width: 360px; min-height: 36px; }
+.section-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: 30px 0 12px; }
+.section-head .section-title { margin: 0; }
+.empty-text { color: var(--muted); padding: 2px 0; max-width: 90ch; }
+.tags { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+.icon-btn { display: grid; place-items: center; width: 34px; height: 34px; flex: none; border-radius: 8px; color: var(--muted); transition: background var(--t-fast), color var(--t-fast); }
+.icon-btn:hover { background: var(--raised); color: var(--text); }
+@media (max-width: 760px) { .setting { align-items: flex-start; } }
+
 /* Narrow windows: collapse sidebar to icons */
 @media (max-width: 1020px) {
   .sidebar { width: 72px; padding: 16px 8px; }
