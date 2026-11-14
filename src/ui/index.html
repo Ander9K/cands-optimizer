@@ -3,407 +3,323 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Cands Optimizer - Suite de Rendimiento y Baja Latencia</title>
+  <meta name="color-scheme" content="dark">
+  <title>Cands Optimizer</title>
   <link rel="stylesheet" href="style.css">
   <script>
-    window.__NOVA_TOKEN__ = "__NOVA_TOKEN__";
+    window.__NOVA_TOKEN__ = "{{CANDS_TOKEN_PLACEHOLDER}}";
   </script>
 </head>
 <body>
-  <div class="app-layout">
+  <!-- Icon sprite: single stroke style (24x24, 1.75 stroke, round caps) -->
+  <svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false">
+    <defs>
+      <symbol id="i-home" viewBox="0 0 24 24"><path d="M3 10.5 12 3l9 7.5"/><path d="M5 9v12h14V9"/><path d="M10 21v-6h4v6"/></symbol>
+      <symbol id="i-zap" viewBox="0 0 24 24"><path d="M13 2 4 14h7l-1 8 9-12h-7z"/></symbol>
+      <symbol id="i-sliders" viewBox="0 0 24 24"><path d="M3 7h6M15 7h6M3 17h10M19 17h2"/><circle cx="12" cy="7" r="2.5"/><circle cx="16" cy="17" r="2.5"/></symbol>
+      <symbol id="i-gamepad" viewBox="0 0 24 24"><path d="M7 6h10a4 4 0 0 1 4 4v4a3 3 0 0 1-5.2 2L14.5 14h-5l-1.3 2A3 3 0 0 1 3 14v-4a4 4 0 0 1 4-4z"/><path d="M7 10v3M5.5 11.5h3"/><circle cx="15.5" cy="10.5" r=".6"/><circle cx="17.5" cy="12.5" r=".6"/></symbol>
+      <symbol id="i-database" viewBox="0 0 24 24"><ellipse cx="12" cy="5" rx="8" ry="3"/><path d="M4 5v14c0 1.7 3.6 3 8 3s8-1.3 8-3V5"/><path d="M4 12c0 1.7 3.6 3 8 3s8-1.3 8-3"/></symbol>
+      <symbol id="i-wifi" viewBox="0 0 24 24"><path d="M2 9a15 15 0 0 1 20 0"/><path d="M5.5 12.5a10 10 0 0 1 13 0"/><path d="M9 16a5 5 0 0 1 6 0"/><circle cx="12" cy="19.5" r=".8"/></symbol>
+      <symbol id="i-flask" viewBox="0 0 24 24"><path d="M9 3h6"/><path d="M10 3v6L4.5 19a1.5 1.5 0 0 0 1.3 2.2h12.4a1.5 1.5 0 0 0 1.3-2.2L14 9V3"/><path d="M7.5 15h9"/></symbol>
+      <symbol id="i-crosshair" viewBox="0 0 24 24"><circle cx="12" cy="12" r="7.5"/><circle cx="12" cy="12" r="1"/><path d="M12 2v4M12 18v4M2 12h4M18 12h4"/></symbol>
+      <symbol id="i-history" viewBox="0 0 24 24"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/><path d="M12 7v5l3 2"/></symbol>
+      <symbol id="i-layers" viewBox="0 0 24 24"><path d="m12 3 9 5-9 5-9-5z"/><path d="m3 12.5 9 5 9-5"/><path d="m3 17 9 5 9-5"/></symbol>
+      <symbol id="i-chevron-down" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></symbol>
+      <symbol id="i-gear" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12 2.5l1.6 2.2 2.7-.5.9 2.6 2.6.9-.5 2.7L21.5 12l-2.2 1.6.5 2.7-2.6.9-.9 2.6-2.7-.5L12 21.5l-1.6-2.2-2.7.5-.9-2.6-2.6-.9.5-2.7L2.5 12l2.2-1.6-.5-2.7 2.6-.9.9-2.6 2.7.5z"/></symbol>
+      <symbol id="i-timer" viewBox="0 0 24 24"><path d="M10 2h4"/><path d="m12 14 3-3"/><circle cx="12" cy="14" r="8"/></symbol>
+      <symbol id="i-memory" viewBox="0 0 24 24"><rect x="2" y="7" width="20" height="10" rx="1.5"/><path d="M6 11v2M10 11v2M14 11v2M18 11v2M6 17v2.5M10 17v2.5M14 17v2.5M18 17v2.5"/></symbol>
+      <symbol id="i-cpu" viewBox="0 0 24 24"><rect x="5" y="5" width="14" height="14" rx="2"/><rect x="9" y="9" width="6" height="6" rx="1"/><path d="M9 2v3M15 2v3M9 19v3M15 19v3M2 9h3M2 15h3M19 9h3M19 15h3"/></symbol>
+      <symbol id="i-gpu" viewBox="0 0 24 24"><rect x="2" y="6" width="20" height="11" rx="2"/><circle cx="9" cy="11.5" r="2.5"/><path d="M15 9.5h4M15 13.5h4M5 20h14"/></symbol>
+      <symbol id="i-disk" viewBox="0 0 24 24"><path d="M3 14h18"/><path d="M5.5 5h13L21 14v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4z"/><path d="M7 17h.01M11 17h.01"/></symbol>
+      <symbol id="i-briefcase" viewBox="0 0 24 24"><rect x="3" y="7" width="18" height="13" rx="2"/><path d="M9 7V5a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2M3 13h18"/></symbol>
+      <symbol id="i-battery" viewBox="0 0 24 24"><rect x="2" y="8" width="17" height="9" rx="2"/><path d="M22 11v3M6 11v3"/></symbol>
+      <symbol id="i-rocket" viewBox="0 0 24 24"><path d="M14 4c3-1 6-1 6-1s0 3-1 6l-7 7-5-5z"/><path d="M5 15c-1.5 1.2-2 4.5-2 4.5s3.3-.5 4.5-2"/><circle cx="15.5" cy="8.5" r="1.2"/></symbol>
+      <symbol id="i-check" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="m8 12 3 3 5-6"/></symbol>
+      <symbol id="i-x-circle" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="m9 9 6 6M15 9l-6 6"/></symbol>
+      <symbol id="i-info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8h.01"/></symbol>
+      <symbol id="i-alert" viewBox="0 0 24 24"><path d="M12 3 2 20h20z"/><path d="M12 10v4M12 17h.01"/></symbol>
+      <symbol id="i-play" viewBox="0 0 24 24"><path d="M7 4.5v15l12-7.5z"/></symbol>
+      <symbol id="i-undo" viewBox="0 0 24 24"><path d="M9 14 4 9l5-5"/><path d="M4 9h10a6 6 0 0 1 0 12h-3"/></symbol>
+      <symbol id="i-brand" viewBox="0 0 48 40"><path d="M16 5h29l-4 8.5H20c-3 0-4.3 1.2-4.3 3.7v5.6c0 2.5 1.3 3.7 4.3 3.7h21l-4 8.5H16C9 35 5 31 5 24.5v-9C5 9 9 5 16 5z" fill="currentColor" stroke="none"/></symbol>
+    </defs>
+  </svg>
+
+  <div class="app">
     <!-- Sidebar -->
     <aside class="sidebar">
       <div class="brand">
-        <div class="brand-icon-box">⚡</div>
-        <div class="brand-title-box">
-          <div class="brand-logo">CANDS</div>
-          <div class="brand-sub">OPTIMIZER PRO</div>
-        </div>
+        <svg class="brand-mark" aria-hidden="true"><use href="#i-brand"/></svg>
+        <span class="brand-name">Cands<br>Optimizer</span>
       </div>
 
-      <nav class="nav-menu">
-        <button class="nav-item active" data-tab="dashboard">
-          <span class="icon">📊</span> Panel de Control
-        </button>
-        <button class="nav-item" data-tab="modes">
-          <span class="icon">⚡</span> Modos 1-Clic
-        </button>
-        <button class="nav-item" data-tab="catalog">
-          <span class="icon">🛠️</span> Catálogo de Tweaks <span class="badge-count" id="badge-total-tweaks">229</span>
-        </button>
-        <button class="nav-item" data-tab="gamecenter">
-          <span class="icon">🎮</span> Centro de Juegos
-        </button>
-        <button class="nav-item" data-tab="cleaner">
-          <span class="icon">🧹</span> Limpieza Profunda
-        </button>
-        <button class="nav-item" data-tab="network">
-          <span class="icon">🌐</span> Red y DNS
-        </button>
-        <button class="nav-item" data-tab="lab">
-          <span class="icon">🧪</span> Laboratorio A/B
-        </button>
-        <button class="nav-item" data-tab="aim">
-          <span class="icon">🎯</span> Puntería y Calentamiento
-        </button>
-        <button class="nav-item" data-tab="history">
-          <span class="icon">⏱️</span> Historial y Restaurar
-        </button>
+      <nav class="nav" aria-label="Secciones">
+        <button class="nav-item" data-tab="dashboard" aria-current="page"><svg class="ic" aria-hidden="true"><use href="#i-home"/></svg><span>Inicio</span></button>
+        <button class="nav-item" data-tab="modes"><svg class="ic" aria-hidden="true"><use href="#i-zap"/></svg><span>Modos 1 clic</span></button>
+        <button class="nav-item" data-tab="catalog"><svg class="ic" aria-hidden="true"><use href="#i-sliders"/></svg><span>Catálogo de tweaks</span></button>
+        <button class="nav-item" data-tab="gamecenter"><svg class="ic" aria-hidden="true"><use href="#i-gamepad"/></svg><span>Centro de juegos</span></button>
+        <button class="nav-item" data-tab="cleaner"><svg class="ic" aria-hidden="true"><use href="#i-database"/></svg><span>Limpieza profunda</span></button>
+        <button class="nav-item" data-tab="network"><svg class="ic" aria-hidden="true"><use href="#i-wifi"/></svg><span>Red y DNS</span></button>
+        <button class="nav-item" data-tab="lab"><svg class="ic" aria-hidden="true"><use href="#i-flask"/></svg><span>Laboratorio A/B</span></button>
+        <button class="nav-item" data-tab="aim"><svg class="ic" aria-hidden="true"><use href="#i-crosshair"/></svg><span>Puntería y calentamiento</span></button>
+        <button class="nav-item" data-tab="history"><svg class="ic" aria-hidden="true"><use href="#i-history"/></svg><span>Historial y restaurar</span></button>
       </nav>
-
-      <div class="sidebar-footer">
-        <div class="system-status-indicator">
-          <span class="pulse-dot"></span>
-          <span id="global-timer-status">Temporizador: 1.0 ms</span>
-        </div>
-      </div>
     </aside>
 
-    <!-- Main Content Area -->
-    <main class="main-content">
-      <!-- Top Bar -->
+    <!-- Main -->
+    <div class="main">
       <header class="topbar">
-        <div class="topbar-title" id="page-title">
-          <span>📊</span> Panel de Control
-        </div>
-        <div class="topbar-actions">
-          <div class="badge badge-mode" id="topbar-current-mode">Modo: Estándar</div>
-          <button class="btn btn-danger btn-sm" id="btn-quick-restore">Restaurar de Fábrica</button>
+        <nav class="breadcrumb" aria-label="Ruta">
+          <span>Cands Optimizer</span><span class="sep" aria-hidden="true">/</span><strong id="crumb-current">Inicio</strong>
+        </nav>
+
+        <div class="dropdown" id="mode-dropdown">
+          <button class="btn btn-outline" id="mode-trigger" aria-haspopup="menu" aria-expanded="false" aria-controls="mode-menu">
+            <svg class="ic" aria-hidden="true"><use href="#i-layers"/></svg>
+            <span id="mode-label">Modo estándar</span>
+            <svg class="ic ic-sm" aria-hidden="true"><use href="#i-chevron-down"/></svg>
+          </button>
+          <div class="menu" id="mode-menu" role="menu" hidden></div>
         </div>
       </header>
 
-      <!-- View Sections -->
-      <div class="content-body">
+      <main class="content" id="content" tabindex="-1">
 
-        <!-- DASHBOARD VIEW -->
-        <section id="view-dashboard" class="tab-view active">
-          <!-- Live Telemetry Gauges -->
-          <div class="telemetry-row">
-            <div class="gauge-card">
-              <div class="gauge-wrapper">
-                <svg class="gauge-svg" viewBox="0 0 72 72">
-                  <circle class="gauge-bg" cx="36" cy="36" r="30"></circle>
-                  <circle class="gauge-progress emerald" id="gauge-health-circle" cx="36" cy="36" r="30" stroke-dasharray="188.5" stroke-dashoffset="18.8"></circle>
-                </svg>
-                <span class="gauge-value-text" id="gauge-health-val">90%</span>
-              </div>
-              <div class="gauge-info">
-                <span class="gauge-label">Salud del Sistema</span>
-                <span class="gauge-desc" id="gauge-health-desc">Excelente</span>
-              </div>
+        <!-- INICIO -->
+        <section id="view-dashboard" class="view" aria-labelledby="h-dashboard">
+          <h1 id="h-dashboard">Inicio</h1>
+
+          <div class="card hero">
+            <div class="hero-text">
+              <p class="eyebrow">Salud del sistema</p>
+              <h2 id="hero-title">Analizando…</h2>
+              <p class="muted" id="hero-sub">Revisando Windows, hardware y controladores.</p>
+              <button class="btn btn-light" data-goto="modes"><svg class="ic" aria-hidden="true"><use href="#i-layers"/></svg>Elegir modo</button>
             </div>
-
-            <div class="gauge-card">
-              <div class="gauge-wrapper">
-                <svg class="gauge-svg" viewBox="0 0 72 72">
-                  <circle class="gauge-bg" cx="36" cy="36" r="30"></circle>
-                  <circle class="gauge-progress cyan" id="gauge-tweaks-circle" cx="36" cy="36" r="30" stroke-dasharray="188.5" stroke-dashoffset="160"></circle>
-                </svg>
-                <span class="gauge-value-text" id="gauge-tweaks-val">0</span>
-              </div>
-              <div class="gauge-info">
-                <span class="gauge-label">Tweaks Activos</span>
-                <span class="gauge-desc">de 229 optimizaciones</span>
-              </div>
-            </div>
-
-            <div class="gauge-card">
-              <div class="gauge-wrapper">
-                <svg class="gauge-svg" viewBox="0 0 72 72">
-                  <circle class="gauge-bg" cx="36" cy="36" r="30"></circle>
-                  <circle class="gauge-progress indigo" id="gauge-timer-circle" cx="36" cy="36" r="30" stroke-dasharray="188.5" stroke-dashoffset="94.2"></circle>
-                </svg>
-                <span class="gauge-value-text" id="gauge-timer-val">1.0ms</span>
-              </div>
-              <div class="gauge-info">
-                <span class="gauge-label">Resolución Timer</span>
-                <span class="gauge-desc" id="gauge-timer-desc">Estándar</span>
-              </div>
+            <div class="ring" role="img" aria-label="Puntuación de salud" id="health-ring">
+              <svg viewBox="0 0 120 120" aria-hidden="true">
+                <circle class="ring-track" cx="60" cy="60" r="52"/>
+                <circle class="ring-value" id="health-arc" cx="60" cy="60" r="52"/>
+              </svg>
+              <span class="ring-label" id="health-pct">–</span>
             </div>
           </div>
 
-          <!-- Hardware Specs Grid -->
-          <div class="card-grid">
-            <div class="card stat-card">
-              <div class="card-title">Procesador (CPU)</div>
-              <div class="card-value" id="hw-cpu-name">Cargando...</div>
-              <div class="card-sub" id="hw-cpu-cores">- núcleos / - hilos</div>
+          <div id="diag-alerts" class="alerts" hidden></div>
+
+          <div class="stats">
+            <div class="card stat">
+              <p class="stat-label"><svg class="ic" aria-hidden="true"><use href="#i-gear"/></svg>Optimizaciones activas</p>
+              <p class="stat-value" id="stat-tweaks">0 de 229</p>
             </div>
-            <div class="card stat-card">
-              <div class="card-title">Tarjeta Gráfica (GPU)</div>
-              <div class="card-value" id="hw-gpu-name">Cargando...</div>
-              <div class="card-sub" id="hw-gpu-driver">Driver: -</div>
+            <div class="card stat">
+              <p class="stat-label"><svg class="ic" aria-hidden="true"><use href="#i-timer"/></svg>Temporizador</p>
+              <p class="stat-value" id="stat-timer">1.0 ms</p>
             </div>
-            <div class="card stat-card">
-              <div class="card-title">Memoria RAM</div>
-              <div class="card-value" id="hw-ram-total">- GB</div>
-              <div class="card-sub" id="hw-ram-channel">-</div>
-            </div>
-            <div class="card stat-card">
-              <div class="card-title">Almacenamiento (Disco)</div>
-              <div class="card-value" id="hw-disk-name">Cargando...</div>
-              <div class="card-sub" id="hw-disk-type">SSD / Sistema</div>
+            <div class="card stat">
+              <p class="stat-label"><svg class="ic" aria-hidden="true"><use href="#i-memory"/></svg>Memoria RAM</p>
+              <p class="stat-value" id="stat-ram">–</p>
             </div>
           </div>
 
-          <div class="section-box mt-4">
-            <h3 style="font-size: 16px; font-weight: 800; margin-bottom: 12px;">Diagnóstico de Salud y Conflictos de Software</h3>
-            <div id="diagnostics-alerts" class="alert-container">
-              <div class="alert alert-info">Analizando estado de Windows, hardware y controladores...</div>
-            </div>
+          <h3 class="section-title">Accesos rápidos</h3>
+          <div class="quick">
+            <button class="card quick-item" data-goto="catalog"><span class="qi"><svg class="ic" aria-hidden="true"><use href="#i-sliders"/></svg></span><strong>Catálogo de tweaks</strong><span class="muted">Explora las optimizaciones</span></button>
+            <button class="card quick-item" data-goto="gamecenter"><span class="qi"><svg class="ic" aria-hidden="true"><use href="#i-gamepad"/></svg></span><strong>Centro de juegos</strong><span class="muted">Perfiles por juego</span></button>
+            <button class="card quick-item" data-goto="cleaner"><span class="qi"><svg class="ic" aria-hidden="true"><use href="#i-database"/></svg></span><strong>Limpieza profunda</strong><span class="muted">Libera espacio</span></button>
+            <button class="card quick-item" data-goto="network"><span class="qi"><svg class="ic" aria-hidden="true"><use href="#i-wifi"/></svg></span><strong>Red y DNS</strong><span class="muted">Conexión y resolución</span></button>
+            <button class="card quick-item" data-goto="lab"><span class="qi"><svg class="ic" aria-hidden="true"><use href="#i-flask"/></svg></span><strong>Laboratorio A/B</strong><span class="muted">Compara configuraciones</span></button>
+            <button class="card quick-item" data-goto="aim"><span class="qi"><svg class="ic" aria-hidden="true"><use href="#i-crosshair"/></svg></span><strong>Puntería y calentamiento</strong><span class="muted">Practica antes de jugar</span></button>
+            <button class="card quick-item" data-goto="history"><span class="qi"><svg class="ic" aria-hidden="true"><use href="#i-history"/></svg></span><strong>Historial y restaurar</strong><span class="muted">Revisa y deshaz cambios</span></button>
+            <button class="card quick-item" data-goto="modes"><span class="qi"><svg class="ic" aria-hidden="true"><use href="#i-zap"/></svg></span><strong>Modos 1 clic</strong><span class="muted">Elige un perfil</span></button>
+          </div>
+
+          <div class="hw-strip" aria-label="Hardware">
+            <span class="hw-title"><svg class="ic" aria-hidden="true"><use href="#i-cpu"/></svg>Hardware</span>
+            <span class="hw-item"><svg class="ic" aria-hidden="true"><use href="#i-cpu"/></svg><span id="hw-cpu">–</span></span>
+            <span class="hw-item"><svg class="ic" aria-hidden="true"><use href="#i-gpu"/></svg><span id="hw-gpu">–</span></span>
+            <span class="hw-item"><svg class="ic" aria-hidden="true"><use href="#i-disk"/></svg><span id="hw-disk">–</span></span>
           </div>
         </section>
 
-        <!-- 1-CLICK MODES VIEW -->
-        <section id="view-modes" class="tab-view">
-          <div class="section-header">
-            <h2>Modos de Optimización 1-Clic</h2>
-            <p class="subtitle">Aplica un conjunto probado de ajustes según tu actividad. Al cambiar de modo, lo anterior se revierte automáticamente.</p>
-          </div>
-
-          <div class="modes-grid" id="modes-container">
-            <!-- Dynamically populated -->
-          </div>
+        <!-- MODOS -->
+        <section id="view-modes" class="view" hidden aria-labelledby="h-modes">
+          <h1 id="h-modes">Modos 1 clic</h1>
+          <p class="lead">Aplica un conjunto de ajustes según lo que vayas a hacer. Al cambiar de modo, los ajustes del anterior se revierten.</p>
+          <div class="grid-modes" id="modes-container"></div>
         </section>
 
-        <!-- CATALOG VIEW -->
-        <section id="view-catalog" class="tab-view">
-          <div class="section-header">
-            <h2>Catálogo de Ajustes de Windows</h2>
-            <p class="subtitle">229 ajustes independientes organizados por categorías. Cada ajuste es 100% reversible.</p>
+        <!-- CATÁLOGO -->
+        <section id="view-catalog" class="view" hidden aria-labelledby="h-catalog">
+          <h1 id="h-catalog">Catálogo de tweaks</h1>
+          <p class="lead">Ajustes de Windows agrupados por categoría. Cada cambio guarda el valor anterior para poder deshacerlo.</p>
+          <div class="field">
+            <label for="catalog-search" class="sr-only">Buscar ajuste</label>
+            <input type="search" id="catalog-search" class="input" placeholder="Buscar por nombre o descripción" autocomplete="off">
           </div>
-
-          <div class="catalog-filters">
-            <input type="text" id="catalog-search" class="input-search" placeholder="Buscar ajuste por nombre, palabra clave o descripción...">
-            <div class="category-pills" id="category-pills">
-              <!-- Dynamically populated -->
-            </div>
-          </div>
-
-          <div class="tweaks-list" id="tweaks-container">
-            <!-- Dynamically populated -->
-          </div>
+          <div class="pills" id="category-pills" role="group" aria-label="Categorías"></div>
+          <div class="list" id="tweaks-container"></div>
         </section>
 
-        <!-- GAME CENTER VIEW -->
-        <section id="view-gamecenter" class="tab-view">
-          <div class="section-header">
-            <h2>Centro de Juegos y Auto-Booster</h2>
-            <p class="subtitle">Al detectar un juego abierto, Cands Optimizer aplica prioridad alta, afinidad de CPU, temporizador persistente a 0.5 ms y limpia la memoria RAM en tiempo real.</p>
-          </div>
+        <!-- CENTRO DE JUEGOS -->
+        <section id="view-gamecenter" class="view" hidden aria-labelledby="h-gamecenter">
+          <h1 id="h-gamecenter">Centro de juegos</h1>
+          <p class="lead">Al detectar un juego abierto se aplica prioridad alta, afinidad de CPU, temporizador de 0.5 ms y se libera memoria. Al cerrarlo, todo vuelve a la normalidad.</p>
 
-          <div class="card booster-status-card">
-            <div style="display:flex; justify-content:space-between; align-items:center;">
+          <div class="card">
+            <div class="row-between">
               <div>
-                <h3 style="font-size: 18px; font-weight: 800;">Estado del Booster Automático</h3>
-                <p class="text-muted" style="margin-top: 4px;">Monitoreando procesos cada 3 segundos (Roblox, Valorant, CS2, Fortnite, etc.)</p>
+                <h3 class="card-title">Auto-booster</h3>
+                <p class="muted">Revisa los procesos cada 3 segundos.</p>
               </div>
-              <span class="badge badge-success" id="booster-badge">Activo</span>
+              <span class="badge" id="booster-badge">En espera</span>
             </div>
-            <div class="active-games-box mt-3" id="active-games-list">
-              <p class="text-muted">No hay juegos en ejecución detectados actualmente.</p>
-            </div>
-          </div>
-
-          <div class="section-box mt-4">
-            <h3 style="font-size: 16px; font-weight: 800;">Añadir Juego Personalizado</h3>
-            <div class="form-row mt-2">
-              <input type="text" id="custom-game-input" class="input-text" placeholder="Nombre del ejecutable (ejemplo: MiJuego.exe)">
-              <button class="btn btn-primary" id="btn-add-game">Añadir al Catálogo</button>
-            </div>
-          </div>
-        </section>
-
-        <!-- CLEANER VIEW -->
-        <section id="view-cleaner" class="tab-view">
-          <div class="section-header">
-            <h2>Limpieza Profunda del Sistema y Caché</h2>
-            <p class="subtitle">Elimina cachés de sombreadores DirectX/NVIDIA/AMD, archivos temporales y cachés web que causan microtirones tras actualizar drivers.</p>
-          </div>
-
-          <div class="card" style="margin-bottom: 20px;">
-            <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 14px;">
-              <div style="display: flex; gap: 10px;">
-                <button class="btn btn-secondary" id="btn-scan-cleaner">Analizar Espacio</button>
-                <button class="btn btn-primary" id="btn-run-cleaner">Limpiar Elementos Marcados</button>
-              </div>
-              <span class="badge badge-primary" style="font-size: 14px; padding: 8px 16px;" id="cleaner-total-space">Espacio encontrado: 0.0 MB</span>
-            </div>
-            <div style="display: flex; gap: 8px; margin-top: 16px;">
-              <button class="btn btn-secondary btn-sm" id="btn-select-all-cleaner">Seleccionar Todo</button>
-              <button class="btn btn-secondary btn-sm" id="btn-select-shaders-cleaner">Solo Shaders (GPU)</button>
-              <button class="btn btn-secondary btn-sm" id="btn-select-temp-cleaner">Solo Temporales</button>
-            </div>
-          </div>
-
-          <div class="cleaner-targets-list" id="cleaner-targets-container">
-            <!-- Dynamically populated -->
-          </div>
-        </section>
-
-        <!-- NETWORK VIEW -->
-        <section id="view-network" class="tab-view">
-          <div class="section-header">
-            <h2>Red y Servidores DNS</h2>
-            <p class="subtitle">Compara los servidores DNS más rápidos desde tu ubicación y aplícalos con un solo clic.</p>
-          </div>
-
-          <div style="display: flex; gap: 12px; margin-bottom: 20px;">
-            <button class="btn btn-primary" id="btn-benchmark-dns">Medir Latencia DNS</button>
-            <button class="btn btn-secondary" id="btn-flush-dns">Vaciar Caché DNS (Flush)</button>
-          </div>
-
-          <div class="dns-grid" id="dns-results-container">
-            <!-- Dynamically populated -->
-          </div>
-        </section>
-
-        <!-- LAB VIEW -->
-        <section id="view-lab" class="tab-view">
-          <div class="section-header">
-            <h2>Modo Laboratorio A/B (Prueba de Welch t-test)</h2>
-            <p class="subtitle">¿Un ajuste ayuda de verdad o es placebo? Mide 15 veces el micro-rendimiento ANTES, aplica tu cambio, y mide 15 veces DESPUÉS para obtener una prueba estadística matemática.</p>
-          </div>
-
-          <div class="lab-dashboard" style="display: grid; grid-template-columns: 1fr 1fr; gap: 20px;">
-            <div class="lab-col card">
-              <h3 style="font-size: 17px; font-weight: 800;">1) Medición ANTES</h3>
-              <p class="text-muted" style="margin-top: 4px;">Mide la latencia de referencia de tu equipo.</p>
-              <button class="btn btn-secondary mt-3" id="btn-lab-measure-before">Medir ANTES (15 pasadas)</button>
-              <div class="lab-stats mt-3" id="lab-stats-before">Sin datos</div>
-            </div>
-
-            <div class="lab-col card">
-              <h3 style="font-size: 17px; font-weight: 800;">2) Medición DESPUÉS</h3>
-              <p class="text-muted" style="margin-top: 4px;">Aplica tu ajuste y vuelve a medir.</p>
-              <button class="btn btn-secondary mt-3" id="btn-lab-measure-after">Medir DESPUÉS (15 pasadas)</button>
-              <div class="lab-stats mt-3" id="lab-stats-after">Sin datos</div>
-            </div>
-          </div>
-
-          <div class="lab-result-box card mt-4" id="lab-verdict-box">
-            <h3 style="font-size: 17px; font-weight: 800;">Veredicto Estadístico</h3>
-            <p id="lab-verdict-text" class="text-muted" style="margin-top: 8px;">Ejecuta ambas mediciones para calcular el t-test y la significancia estadística (p &lt; 0.05).</p>
-          </div>
-        </section>
-
-        <!-- AIM VIEW -->
-        <section id="view-aim" class="tab-view">
-          <div class="section-header">
-            <h2>Puntería y Calentamiento</h2>
-            <p class="subtitle">Entrenador de puntería reactiva, prueba de tiempo de reacción milimétrico y conversor de sensibilidad entre juegos (cm/360°).</p>
-          </div>
-
-          <div class="card-grid" style="grid-template-columns: 1fr 1fr;">
-            <!-- Interactive Aim Flick Trainer Canvas -->
-            <div class="card">
-              <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom: 12px;">
-                <h3 style="font-size: 16px; font-weight: 800;">Entrenador de Puntería (Target Flick)</h3>
-                <div id="aim-game-stats" style="font-size: 12.5px; font-family: var(--font-mono); color: var(--accent-cyan);">Tiempo: 30s | Aciertos: 0</div>
-              </div>
-              <div style="position: relative;">
-                <canvas id="aim-canvas" class="aim-canvas" width="600" height="340"></canvas>
-                <div id="aim-start-overlay" style="position: absolute; top:0; left:0; right:0; bottom:0; display:flex; flex-direction:column; align-items:center; justify-content:center; background:rgba(8,10,15,0.85); border-radius:var(--radius-lg);">
-                  <button class="btn btn-primary" id="btn-start-aim">Comenzar Entrenamiento (30s)</button>
-                  <p class="text-muted mt-2" style="font-size: 12px;">Haz clic en los objetivos en cuanto aparezcan</p>
-                </div>
-              </div>
-            </div>
-
-            <!-- Reaction Time Test & Sensitivity Converter -->
-            <div style="display: flex; flex-direction: column; gap: 20px;">
-              <!-- Reaction Time Test -->
-              <div class="card">
-                <h3 style="font-size: 16px; font-weight: 800;">Prueba de Tiempo de Reacción</h3>
-                <p class="text-muted" style="margin-top: 4px; margin-bottom: 12px;">Haz clic en el recuadro en cuanto cambie a color VERDE.</p>
-                <div class="reaction-box waiting" id="reaction-box">
-                  <span id="reaction-text">Haz clic aquí para empezar</span>
-                </div>
-                <div class="mt-2" style="font-family: var(--font-mono); font-size: 13px;" id="reaction-stats">Último tiempo: - ms</div>
-              </div>
-
-              <!-- Sensitivity Converter -->
-              <div class="card">
-                <h3 style="font-size: 16px; font-weight: 800;">Conversor de Sensibilidad (cm/360°)</h3>
-                <div class="form-row mt-2">
-                  <div class="form-group" style="flex:1;">
-                    <label>Juego Origen</label>
-                    <select id="sens-from-game" class="input-select">
-                      <option value="cs2">CS2 / CS:GO</option>
-                      <option value="valorant">VALORANT</option>
-                      <option value="apex">Apex Legends</option>
-                      <option value="overwatch">Overwatch 2</option>
-                      <option value="fortnite">Fortnite</option>
-                      <option value="cod">Call of Duty</option>
-                    </select>
-                  </div>
-                  <div class="form-group" style="flex:1;">
-                    <label>Sensibilidad</label>
-                    <input type="number" step="0.01" id="sens-value" class="input-text" value="1.0">
-                  </div>
-                  <div class="form-group" style="flex:1;">
-                    <label>DPI</label>
-                    <input type="number" id="sens-dpi" class="input-text" value="800">
-                  </div>
-                  <div class="form-group" style="flex:1;">
-                    <label>Juego Destino</label>
-                    <select id="sens-to-game" class="input-select">
-                      <option value="valorant">VALORANT</option>
-                      <option value="cs2">CS2 / CS:GO</option>
-                      <option value="apex">Apex Legends</option>
-                      <option value="overwatch">Overwatch 2</option>
-                      <option value="fortnite">Fortnite</option>
-                      <option value="cod">Call of Duty</option>
-                    </select>
-                  </div>
-                </div>
-                <button class="btn btn-primary btn-sm" id="btn-convert-sens">Calcular Conversión</button>
-                <div class="sens-result mt-3" style="display:flex; justify-content:space-between; font-family: var(--font-mono); font-size: 13px;" id="sens-result-box">
-                  <div>Equivalente: <strong style="color:var(--accent-cyan);" id="sens-res-val">-</strong></div>
-                  <div>Giro 360°: <strong style="color:var(--accent-emerald);" id="sens-res-cm">- cm</strong></div>
-                </div>
-              </div>
-            </div>
-          </div>
-        </section>
-
-        <!-- HISTORY VIEW -->
-        <section id="view-history" class="tab-view">
-          <div class="section-header">
-            <h2>Historial de Acciones y Restauración</h2>
-            <p class="subtitle">Registro completo de cada cambio aplicado. Puedes revertir cualquier ajuste individual o restaurar todos los valores originales de fábrica.</p>
-          </div>
-
-          <div class="history-actions mb-3">
-            <button class="btn btn-danger" id="btn-full-restore">Restaurar Todo al Estado Original de Windows</button>
+            <div class="stack" id="active-games-list" aria-live="polite"></div>
           </div>
 
           <div class="card">
-            <h3 style="font-size: 16px; font-weight: 800; margin-bottom: 14px;">Registro de Modificaciones</h3>
-            <div class="history-log" id="history-log-container">
-              <p class="text-muted">No hay modificaciones registradas en esta sesión.</p>
+            <h3 class="card-title">Añadir juego</h3>
+            <p class="muted">Nombre del ejecutable. Se recuerda hasta que cierres la aplicación.</p>
+            <form class="row" id="add-game-form">
+              <label for="custom-game-input" class="sr-only">Ejecutable</label>
+              <input type="text" id="custom-game-input" class="input" placeholder="MiJuego.exe" autocomplete="off" spellcheck="false">
+              <button type="submit" class="btn btn-light">Añadir</button>
+            </form>
+          </div>
+        </section>
+
+        <!-- LIMPIEZA -->
+        <section id="view-cleaner" class="view" hidden aria-labelledby="h-cleaner">
+          <h1 id="h-cleaner">Limpieza profunda</h1>
+          <p class="lead">Elimina cachés de sombreadores, temporales y cachés web. No toca contraseñas, historial ni sesiones.</p>
+
+          <div class="card">
+            <div class="row-between wrap">
+              <div class="row">
+                <button class="btn btn-outline" id="btn-scan-cleaner">Analizar espacio</button>
+                <button class="btn btn-light" id="btn-run-cleaner">Limpiar seleccionados</button>
+              </div>
+              <span class="badge" id="cleaner-total-space">Sin analizar</span>
+            </div>
+            <div class="row mt">
+              <button class="btn btn-ghost btn-sm" id="btn-select-all-cleaner">Todo</button>
+              <button class="btn btn-ghost btn-sm" id="btn-select-shaders-cleaner">Solo shaders</button>
+              <button class="btn btn-ghost btn-sm" id="btn-select-temp-cleaner">Solo temporales</button>
+            </div>
+          </div>
+          <div class="list" id="cleaner-targets-container"></div>
+        </section>
+
+        <!-- RED -->
+        <section id="view-network" class="view" hidden aria-labelledby="h-network">
+          <h1 id="h-network">Red y DNS</h1>
+          <p class="lead">Compara la velocidad de resolución de varios servidores DNS y aplica el más rápido.</p>
+          <div class="row mb">
+            <button class="btn btn-light" id="btn-benchmark-dns">Medir latencia DNS</button>
+            <button class="btn btn-outline" id="btn-flush-dns">Vaciar caché DNS</button>
+          </div>
+          <div class="list" id="dns-results-container"></div>
+        </section>
+
+        <!-- LABORATORIO -->
+        <section id="view-lab" class="view" hidden aria-labelledby="h-lab">
+          <h1 id="h-lab">Laboratorio A/B</h1>
+          <p class="lead">¿Un ajuste ayuda de verdad o es placebo? Mide 15 veces antes y 15 después. Se compara con una prueba t de Welch.</p>
+          <div class="grid-2">
+            <div class="card">
+              <h3 class="card-title">1. Medir antes</h3>
+              <p class="muted">Referencia de tu equipo tal como está.</p>
+              <button class="btn btn-outline mt" id="btn-lab-measure-before">Medir antes (15 pasadas)</button>
+              <p class="mono mt" id="lab-stats-before">Sin datos</p>
+            </div>
+            <div class="card">
+              <h3 class="card-title">2. Medir después</h3>
+              <p class="muted">Aplica tu cambio y vuelve a medir.</p>
+              <button class="btn btn-outline mt" id="btn-lab-measure-after">Medir después (15 pasadas)</button>
+              <p class="mono mt" id="lab-stats-after">Sin datos</p>
+            </div>
+          </div>
+          <div class="card">
+            <h3 class="card-title">Veredicto</h3>
+            <div id="lab-verdict-text" class="muted" aria-live="polite">Ejecuta ambas mediciones para ver si la diferencia es real (p &lt; 0.05).</div>
+          </div>
+        </section>
+
+        <!-- PUNTERÍA -->
+        <section id="view-aim" class="view" hidden aria-labelledby="h-aim">
+          <h1 id="h-aim">Puntería y calentamiento</h1>
+          <p class="lead">Calienta antes de jugar, mide tu reacción y convierte tu sensibilidad entre juegos.</p>
+
+          <div class="grid-2">
+            <div class="card">
+              <div class="row-between">
+                <h3 class="card-title">Entrenador de puntería</h3>
+                <span class="mono" id="aim-game-stats" aria-live="off">30 s · 0 aciertos</span>
+              </div>
+              <div class="canvas-wrap">
+                <canvas id="aim-canvas" width="640" height="360" aria-label="Zona de entrenamiento de puntería"></canvas>
+                <div class="canvas-overlay" id="aim-start-overlay">
+                  <button class="btn btn-light" id="btn-start-aim">Empezar (30 s)</button>
+                  <p class="muted">Haz clic en cada objetivo en cuanto aparezca.</p>
+                </div>
+              </div>
+            </div>
+
+            <div class="stack-lg">
+              <div class="card">
+                <h3 class="card-title">Tiempo de reacción</h3>
+                <p class="muted">Haz clic cuando el recuadro se ponga verde.</p>
+                <button class="reaction idle mt" id="reaction-box"><span id="reaction-text">Haz clic para empezar</span></button>
+                <p class="mono mt" id="reaction-stats">Último: – ms</p>
+              </div>
+
+              <div class="card">
+                <h3 class="card-title">Conversor de sensibilidad</h3>
+                <div class="form-grid">
+                  <div class="field"><label for="sens-from-game">Juego origen</label>
+                    <select id="sens-from-game" class="input">
+                      <option value="cs2">CS2 / CS:GO</option><option value="valorant">VALORANT</option><option value="apex">Apex Legends</option><option value="overwatch">Overwatch 2</option><option value="fortnite">Fortnite</option><option value="cod">Call of Duty</option>
+                    </select></div>
+                  <div class="field"><label for="sens-to-game">Juego destino</label>
+                    <select id="sens-to-game" class="input">
+                      <option value="valorant">VALORANT</option><option value="cs2">CS2 / CS:GO</option><option value="apex">Apex Legends</option><option value="overwatch">Overwatch 2</option><option value="fortnite">Fortnite</option><option value="cod">Call of Duty</option>
+                    </select></div>
+                  <div class="field"><label for="sens-value">Sensibilidad</label><input type="number" step="0.01" min="0.01" id="sens-value" class="input" value="1.0"></div>
+                  <div class="field"><label for="sens-dpi">DPI</label><input type="number" min="100" id="sens-dpi" class="input" value="800"></div>
+                </div>
+                <button class="btn btn-outline" id="btn-convert-sens">Calcular</button>
+                <p class="mono mt" aria-live="polite">Equivalente: <strong id="sens-res-val">–</strong> · 360°: <strong id="sens-res-cm">–</strong></p>
+              </div>
             </div>
           </div>
         </section>
 
-      </div>
-    </main>
+        <!-- HISTORIAL -->
+        <section id="view-history" class="view" hidden aria-labelledby="h-history">
+          <h1 id="h-history">Historial y restaurar</h1>
+          <p class="lead">Ajustes aplicados actualmente. Puedes deshacer uno a uno o devolver Windows a su estado original.</p>
+          <div class="row mb">
+            <button class="btn btn-danger" id="btn-full-restore">Restaurar todo al estado original</button>
+          </div>
+          <div class="list" id="history-log-container"></div>
+        </section>
+
+      </main>
+    </div>
   </div>
 
-  <!-- Custom Confirmation Modal (Replaces browser confirm) -->
-  <div id="confirm-modal" class="modal-overlay">
-    <div class="modal-card">
-      <div class="modal-header" id="modal-title">Confirmar Acción</div>
-      <div class="modal-body" id="modal-message">¿Estás seguro de que deseas realizar esta acción?</div>
-      <div class="modal-actions">
-        <button class="btn btn-secondary" id="modal-btn-cancel">Cancelar</button>
+  <!-- Confirm dialog -->
+  <div id="confirm-modal" class="modal" hidden>
+    <div class="modal-card" role="alertdialog" aria-modal="true" aria-labelledby="modal-title" aria-describedby="modal-message">
+      <h2 id="modal-title">Confirmar</h2>
+      <p id="modal-message" class="muted"></p>
+      <div class="row end">
+        <button class="btn btn-outline" id="modal-btn-cancel">Cancelar</button>
         <button class="btn btn-danger" id="modal-btn-confirm">Confirmar</button>
       </div>
     </div>
   </div>
 
-  <!-- Floating Toast Notifications Container (Replaces browser alert) -->
-  <div id="toast-container"></div>
+  <div id="toast-container" role="status" aria-live="polite"></div>
 
   <script src="app.js"></script>
 </body>

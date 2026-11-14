@@ -7,6 +7,7 @@ import os from 'node:os';
 import { createServer } from '../src/server.js';
 import { StateManager } from '../src/engine/state.js';
 import { Executor } from '../src/engine/executor.js';
+import { GameBooster } from '../src/engine/game-booster.js';
 
 describe('Server REST API & Security Shield', () => {
   let serverInstance;
@@ -26,11 +27,17 @@ describe('Server REST API & Security Shield', () => {
       detectSoftwareConflicts: async () => ({ overlays: [], hasOverlayConflict: false })
     };
 
+    const mockProcessApi = {
+      runningProcesses: [],
+      setPriority() {}, setAffinity() {}, setTimer() {}, trimWorkingSet() {}
+    };
+
     const s = await createServer({
       stateManager: state,
       executor,
       port: 0,
       disableBooster: true,
+      gameBooster: new GameBooster({ processApi: mockProcessApi }),
       diagnostics: mockDiagnostics
     });
     serverInstance = s.server;
@@ -107,5 +114,37 @@ describe('Server REST API & Security Shield', () => {
 
     const postRes = await fetch(`${baseUrl}/api/shutdown`, { method: 'POST' });
     assert.strictEqual(postRes.status, 401);
+  });
+
+  test('served index.html injects the session token into window.__NOVA_TOKEN__', async () => {
+    const res = await fetch(`${baseUrl}/`);
+    const html = await res.text();
+    assert.ok(html.includes(`window.__NOVA_TOKEN__ = "${token}";`), 'token must be assigned to window.__NOVA_TOKEN__');
+    assert.ok(!html.includes('CANDS_TOKEN_PLACEHOLDER'), 'placeholder must not leak');
+  });
+
+  test('POST /api/booster/game registers a custom game and requires the token', async () => {
+    const denied = await fetch(`${baseUrl}/api/booster/game`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ exe: 'MiJuego.exe' })
+    });
+    assert.strictEqual(denied.status, 401);
+
+    const bad = await fetch(`${baseUrl}/api/booster/game`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'X-Auth-Token': token },
+      body: JSON.stringify({ exe: 'notanexe' })
+    });
+    assert.strictEqual(bad.status, 400);
+
+    const ok = await fetch(`${baseUrl}/api/booster/game`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'X-Auth-Token': token },
+      body: JSON.stringify({ exe: 'MiJuego.exe' })
+    });
+    assert.strictEqual(ok.status, 200);
+    const status = await (await fetch(`${baseUrl}/api/booster/status`)).json();
+    assert.ok(status.catalog.includes('MiJuego.exe'));
   });
 });

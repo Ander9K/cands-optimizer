@@ -108,7 +108,7 @@ export async function createServer(options = {}) {
         const indexPath = path.join(uiDir, 'index.html');
         let html = fs.readFileSync(indexPath, 'utf8');
         // Inject per-launch token securely into HTML
-        html = html.replace('__NOVA_TOKEN__', token);
+        html = html.replaceAll('{{CANDS_TOKEN_PLACEHOLDER}}', token);
         res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' });
         res.end(html);
         return;
@@ -193,6 +193,18 @@ export async function createServer(options = {}) {
           ...scan,
           catalog: gameBooster.getGameCatalog()
         });
+        return;
+      }
+
+      if (pathname === '/api/booster/game' && method === 'POST') {
+        const { exe } = await readJson();
+        const name = typeof exe === 'string' ? exe.trim() : '';
+        if (!/^[\w .()+-]{1,80}\.exe$/i.test(name)) {
+          sendJson(400, { error: 'Nombre de ejecutable no válido (debe terminar en .exe)' });
+          return;
+        }
+        gameBooster.addGame(name);
+        sendJson(200, { success: true, exe: name, catalog: gameBooster.getGameCatalog() });
         return;
       }
 

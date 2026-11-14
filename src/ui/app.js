@@ -1,806 +1,678 @@
-// Cands Optimizer Frontend Application
-
+// Cands Optimizer — frontend
 const token = window.__NOVA_TOKEN__ || '';
 
-function escapeHtml(str) {
-  if (typeof str !== 'string') return String(str ?? '');
-  return str.replace(/[&<>"']/g, (m) => {
-    switch (m) {
-      case '&': return '&amp;';
-      case '<': return '&lt;';
-      case '>': return '&gt;';
-      case '"': return '&quot;';
-      case "'": return '&#39;';
-      default: return m;
-    }
-  });
-}
-// Toast System (Replaces browser alert)
-function showToast(title, message, type = 'info') {
-  const container = document.getElementById('toast-container');
-  if (!container) return;
+/* ---------- helpers ---------- */
+const $ = (sel, root = document) => root.querySelector(sel);
+const $$ = (sel, root = document) => Array.from(root.querySelectorAll(sel));
 
-  const toast = document.createElement('div');
-  toast.className = `toast toast-${type}`;
-  const icon = type === 'success' ? '✅' : (type === 'error' ? '🛑' : 'ℹ️');
-
-  toast.innerHTML = `
-    <span style="font-size:20px;">${icon}</span>
-    <div style="display:flex; flex-direction:column; gap:2px;">
-      <strong style="font-size:13.5px;">${title}</strong>
-      <span style="font-size:12.5px; color:var(--text-muted);">${message}</span>
-    </div>
-  `;
-
-  container.appendChild(toast);
-
-  setTimeout(() => {
-    toast.style.transition = 'opacity 0.3s, transform 0.3s';
-    toast.style.opacity = '0';
-    toast.style.transform = 'translateX(60px)';
-    setTimeout(() => toast.remove(), 300);
-  }, 3500);
+function escapeHtml(value) {
+  return String(value ?? '').replace(/[&<>"']/g, (m) => (
+    { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[m]
+  ));
 }
 
-// Modal Dialog System (Replaces browser confirm)
-function showConfirm(title, message, onConfirm) {
-  const modal = document.getElementById('confirm-modal');
-  const titleEl = document.getElementById('modal-title');
-  const msgEl = document.getElementById('modal-message');
-  const btnConfirm = document.getElementById('modal-btn-confirm');
-  const btnCancel = document.getElementById('modal-btn-cancel');
-
-  titleEl.textContent = title;
-  msgEl.textContent = message;
-  modal.classList.add('open');
-
-  const cleanup = () => {
-    modal.classList.remove('open');
-    btnConfirm.onclick = null;
-    btnCancel.onclick = null;
-  };
-
-  btnCancel.onclick = () => cleanup();
-  btnConfirm.onclick = () => {
-    cleanup();
-    if (typeof onConfirm === 'function') onConfirm();
-  };
+function icon(name, extra = '') {
+  return `<svg class="ic ${extra}" aria-hidden="true"><use href="#i-${name}"/></svg>`;
 }
 
-// Audio Synth Feedback (Web Audio API)
-const audioCtx = (typeof window.AudioContext !== 'undefined' || typeof window.webkitAudioContext !== 'undefined')
-  ? new (window.AudioContext || window.webkitAudioContext)()
-  : null;
-
-function playTone(freq, type = 'sine', duration = 0.1) {
-  if (!audioCtx) return;
-  try {
-    if (audioCtx.state === 'suspended') audioCtx.resume();
-    const osc = audioCtx.createOscillator();
-    const gain = audioCtx.createGain();
-    osc.type = type;
-    osc.frequency.setValueAtTime(freq, audioCtx.currentTime);
-    gain.gain.setValueAtTime(0.12, audioCtx.currentTime);
-    gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + duration);
-    osc.connect(gain);
-    gain.connect(audioCtx.destination);
-    osc.start();
-    osc.stop(audioCtx.currentTime + duration);
-  } catch {}
-}
-
-// HTTP helper with auth headers
 async function api(path, method = 'GET', body = null) {
-  const options = {
-    method,
-    headers: {
-      'Content-Type': 'application/json',
-      'X-Auth-Token': token
-    }
-  };
-  if (body) {
-    options.body = JSON.stringify(body);
+  let res;
+  try {
+    res = await fetch(path, {
+      method,
+      headers: { 'Content-Type': 'application/json', 'X-Auth-Token': token },
+      body: body ? JSON.stringify(body) : undefined
+    });
+  } catch {
+    return { success: false, error: 'No se pudo contactar con el motor de Cands Optimizer.' };
   }
-  const res = await fetch(path, options);
-  return res.json();
+  let data = {};
+  try { data = await res.json(); } catch { /* empty body */ }
+  if (!res.ok) {
+    return { ...data, success: false, error: data.error || `Error ${res.status}` };
+  }
+  return data;
 }
 
-// Global State
+/* ---------- toasts & confirm ---------- */
+const TOAST_ICON = { success: 'check', error: 'x-circle', warning: 'alert', info: 'info' };
+
+function showToast(title, message, type = 'info') {
+  const box = $('#toast-container');
+  const el = document.createElement('div');
+  el.className = `toast ${type}`;
+  el.innerHTML = `${icon(TOAST_ICON[type] || 'info')}<div><strong>${escapeHtml(title)}</strong><span>${escapeHtml(message)}</span></div>`;
+  box.appendChild(el);
+  const ttl = type === 'error' || type === 'warning' ? 6500 : 3500;
+  setTimeout(() => {
+    el.classList.add('leaving');
+    setTimeout(() => el.remove(), 220);
+  }, ttl);
+}
+
+function showConfirm(title, message, onConfirm) {
+  const modal = $('#confirm-modal');
+  const ok = $('#modal-btn-confirm');
+  const cancel = $('#modal-btn-cancel');
+  const previous = document.activeElement;
+  $('#modal-title').textContent = title;
+  $('#modal-message').textContent = message;
+  modal.hidden = false;
+  cancel.focus();
+
+  const close = () => {
+    modal.hidden = true;
+    document.removeEventListener('keydown', onKey, true);
+    ok.onclick = cancel.onclick = null;
+    if (previous && previous.focus) previous.focus();
+  };
+  const onKey = (e) => {
+    if (e.key === 'Escape') { e.stopPropagation(); close(); }
+    if (e.key === 'Tab') {
+      e.preventDefault();
+      (document.activeElement === cancel ? ok : cancel).focus();
+    }
+  };
+  document.addEventListener('keydown', onKey, true);
+  cancel.onclick = close;
+  ok.onclick = () => { close(); onConfirm && onConfirm(); };
+}
+
+/* ---------- state ---------- */
+const TABS = {
+  dashboard: 'Inicio', modes: 'Modos 1 clic', catalog: 'Catálogo de tweaks', gamecenter: 'Centro de juegos',
+  cleaner: 'Limpieza profunda', network: 'Red y DNS', lab: 'Laboratorio A/B', aim: 'Puntería y calentamiento',
+  history: 'Historial y restaurar'
+};
+const MODE_ICON = { gaming: 'gamepad', competitive: 'crosshair', ultimate: 'rocket', work: 'briefcase', battery: 'battery' };
+
+let currentTab = 'dashboard';
+let profiles = [];
+let currentModeId = null;
 let allTweaks = [];
 let currentCategory = 'all';
 let searchQuery = '';
-let labBeforeData = null;
-let labAfterData = null;
+let labBefore = null;
 
-// Tab Navigation
-document.querySelectorAll('.nav-item').forEach(btn => {
-  btn.addEventListener('click', () => {
-    document.querySelectorAll('.nav-item').forEach(b => b.classList.remove('active'));
-    document.querySelectorAll('.tab-view').forEach(v => v.classList.remove('active'));
+/* ---------- navigation ---------- */
+function navigate(tab) {
+  if (!TABS[tab]) return;
+  if (currentTab === 'aim' && tab !== 'aim') endAim(false);
+  currentTab = tab;
 
-    btn.classList.add('active');
-    const tabId = btn.getAttribute('data-tab');
-    const targetView = document.getElementById(`view-${tabId}`);
-    if (targetView) targetView.classList.add('active');
-
-    // Update topbar title
-    document.getElementById('page-title').innerHTML = btn.innerHTML;
-
-    // Trigger tab-specific loads
-    if (tabId === 'catalog') renderCatalog();
-    if (tabId === 'modes') loadModes();
-    if (tabId === 'gamecenter') loadGameCenter();
-    if (tabId === 'cleaner') loadCleaner();
+  $$('.view').forEach((v) => { v.hidden = v.id !== `view-${tab}`; });
+  $$('.nav-item').forEach((b) => {
+    if (b.dataset.tab === tab) b.setAttribute('aria-current', 'page');
+    else b.removeAttribute('aria-current');
   });
+  $('#crumb-current').textContent = TABS[tab];
+  if (location.hash !== `#${tab}`) history.replaceState(null, '', `#${tab}`);
+  const content = $('#content');
+  content.scrollTop = 0;
+  content.focus({ preventScroll: true });
+
+  if (tab === 'dashboard') { loadStatus(); loadDiagnostics(); }
+  if (tab === 'modes') renderModes();
+  if (tab === 'catalog') loadCatalog();
+  if (tab === 'gamecenter') loadGameCenter();
+  if (tab === 'cleaner') $('#cleaner-targets-container').innerHTML = '';
+  if (tab === 'history') loadHistory();
+}
+
+$$('.nav-item').forEach((btn) => {
+  btn.setAttribute('aria-label', $('span', btn).textContent);
+  btn.addEventListener('click', () => navigate(btn.dataset.tab));
+});
+document.addEventListener('click', (e) => {
+  const go = e.target.closest('[data-goto]');
+  if (go) navigate(go.dataset.goto);
+});
+window.addEventListener('hashchange', () => {
+  const h = location.hash.slice(1);
+  if (TABS[h] && h !== currentTab) navigate(h);
 });
 
-// 1. Status & Telemetry Gauges
+/* ---------- dashboard ---------- */
 async function loadStatus() {
-  try {
-    const status = await api('/api/status');
-    const applied = status.appliedCount || 0;
-    const total = status.catalogCount || 229;
+  const s = await api('/api/status');
+  if (s.status !== 'online') return;
+  currentModeId = s.currentMode ? s.currentMode.id : null;
+  $('#stat-tweaks').textContent = `${s.appliedCount} de ${s.catalogCount}`;
+  $('#stat-timer').textContent = s.timerBoosted ? '0.5 ms' : '1.0 ms';
+  updateModeLabel();
+}
 
-    document.getElementById('stat-applied-tweaks').textContent = applied;
-    document.getElementById('badge-total-tweaks').textContent = total;
+const RING_C = 326.7;
+const CAT_LABEL = {
+  all: 'Todos', sistema: 'Sistema', rendimiento: 'Rendimiento', cpu: 'CPU', latencia: 'Latencia',
+  servicios: 'Servicios', privacidad: 'Privacidad', registro: 'Registro', personalizacion: 'Personalización',
+  seguridad: 'Seguridad', input: 'Entrada', kernel: 'Kernel', almacenamiento: 'Almacenamiento',
+  tareas: 'Tareas', riesgo: 'Riesgo'
+};
+const catLabel = (c) => CAT_LABEL[c] || c;
 
-    // Mode in Topbar
-    if (status.currentMode) {
-      document.getElementById('topbar-current-mode').textContent = `Modo: ${status.currentMode.id.toUpperCase()}`;
-    } else {
-      document.getElementById('topbar-current-mode').textContent = 'Modo: Estándar';
-    }
-
-    // Timer status
-    const timerText = status.timerBoosted ? 'Temporizador: 0.5 ms (Turbo)' : 'Temporizador: 1.0 ms';
-    document.getElementById('global-timer-status').textContent = timerText;
-
-    // Update Telemetry SVG Gauges (Circumference = 2 * PI * 30 = 188.5)
-    const C = 188.5;
-
-    // 1) Tweaks Gauge
-    const tweaksPct = Math.min(1, applied / total);
-    const tweaksOffset = C * (1 - tweaksPct);
-    const tweaksCircle = document.getElementById('gauge-tweaks-circle');
-    if (tweaksCircle) tweaksCircle.style.strokeDashoffset = tweaksOffset;
-    document.getElementById('gauge-tweaks-val').textContent = applied;
-
-    // 2) Timer Gauge
-    const timerCircle = document.getElementById('gauge-timer-circle');
-    if (timerCircle) {
-      if (status.timerBoosted) {
-        timerCircle.style.strokeDashoffset = 0; // 100% full turbo
-        document.getElementById('gauge-timer-val').textContent = '0.5ms';
-        document.getElementById('gauge-timer-desc').textContent = 'Turbo Gaming';
-      } else {
-        timerCircle.style.strokeDashoffset = C * 0.5; // 50%
-        document.getElementById('gauge-timer-val').textContent = '1.0ms';
-        document.getElementById('gauge-timer-desc').textContent = 'Estándar';
-      }
-    }
-  } catch (e) {
-    console.error('Failed to load status:', e);
+function setHealth(score, bad) {
+  const arc = $('#health-arc');
+  const offset = RING_C * (1 - score / 100);
+  if (!arc.dataset.ready) {
+    // first paint: no animation from empty
+    arc.style.transition = 'none';
+    arc.style.strokeDashoffset = offset;
+    arc.getBoundingClientRect();
+    arc.style.transition = '';
+    arc.dataset.ready = '1';
+  } else {
+    arc.style.strokeDashoffset = offset;
   }
+  arc.classList.toggle('warn', score < 85 && score >= 70);
+  arc.classList.toggle('bad', score < 70);
+  $('#health-pct').textContent = `${score} %`;
+  $('#health-ring').setAttribute('aria-label', `Salud del sistema: ${score} por ciento`);
+  const title = score >= 85 ? 'Estado excelente' : score >= 70 ? 'Estado bueno' : 'Requiere atención';
+  $('#hero-title').textContent = title;
+  $('#hero-sub').textContent = bad === 0 ? 'Sin conflictos ni errores graves' : `${bad} aviso${bad === 1 ? '' : 's'} por revisar`;
 }
 
 async function loadDiagnostics() {
-  try {
-    const diag = await api('/api/diagnostics');
-    const hw = diag.hardware;
-    if (hw) {
-      document.getElementById('hw-cpu-name').textContent = hw.cpu?.name || 'CPU';
-      document.getElementById('hw-cpu-cores').textContent = `${hw.cpu?.cores || '-'} núcleos / ${hw.cpu?.threads || '-'} hilos`;
-      document.getElementById('hw-gpu-name').textContent = hw.gpu?.name || 'GPU';
-      document.getElementById('hw-gpu-driver').textContent = `Driver: ${hw.gpu?.driverVersion || '-'}`;
-      document.getElementById('hw-ram-total').textContent = `${hw.totalRamGB || '-'} GB`;
-      document.getElementById('hw-ram-channel').textContent = hw.ramChannels || '-';
-      const disk = hw.disks && hw.disks[0];
-      if (disk) {
-        document.getElementById('hw-disk-name').textContent = disk.model || 'Disco Principal';
-        document.getElementById('hw-disk-type').textContent = `${disk.mediaType || 'SSD'} - ${disk.sizeGB || '-'} GB`;
-      }
-    }
-    const alertsBox = document.getElementById('diagnostics-alerts');
-    alertsBox.innerHTML = '';
+  const diag = await api('/api/diagnostics');
+  const hw = diag.hardware;
+  if (!hw) return;
 
-    let healthScore = 95;
+  $('#hw-cpu').textContent = hw.cpu?.name || '–';
+  $('#hw-gpu').textContent = hw.gpu?.name || '–';
+  const disk = hw.disks && hw.disks[0];
+  $('#hw-disk').textContent = disk ? `${disk.mediaType || 'Disco'} · ${disk.sizeGB || '–'} GB` : '–';
+  $('#stat-ram').textContent = hw.totalRamGB ? `${hw.totalRamGB} GB` : '–';
 
-    if (hw.recommendations && hw.recommendations.length > 0) {
-      hw.recommendations.forEach(r => {
-        healthScore -= 10;
-        const div = document.createElement('div');
-        div.className = 'alert alert-warning';
-        div.innerHTML = `<span>⚠️</span> <div>${r}</div>`;
-        alertsBox.appendChild(div);
-      });
-    }
-
-    if (diag.conflicts && diag.conflicts.hasOverlayConflict) {
-      healthScore -= 15;
-      const div = document.createElement('div');
-      div.className = 'alert alert-danger';
-      div.innerHTML = `<span>🛑</span> <div>${diag.conflicts.warning} (${diag.conflicts.overlays.join(', ')})</div>`;
-      alertsBox.appendChild(div);
-    }
-
-    const logs = diag.eventLogs;
-    if (logs && (logs.bsodCount > 0 || logs.tdrCount > 0)) {
-      healthScore -= 15;
-      const div = document.createElement('div');
-      div.className = 'alert alert-danger';
-      div.innerHTML = `<span>⚠️</span> <div>Se detectaron ${logs.bsodCount} pantallazos azules (BSOD) y ${logs.tdrCount} reinicios de GPU (TDR) en los últimos 14 días.</div>`;
-      alertsBox.appendChild(div);
-    }
-
-    if (alertsBox.children.length === 0) {
-      alertsBox.innerHTML = '<div class="alert alert-success"><span>✅</span> <div>Todo en orden. Tu PC tiene buena salud, sin conflictos de software ni errores graves registrados.</div></div>';
-    }
-
-    // Health Score Gauge
-    healthScore = Math.max(40, Math.min(100, healthScore));
-    const C = 188.5;
-    const healthOffset = C * (1 - (healthScore / 100));
-    const healthCircle = document.getElementById('gauge-health-circle');
-    if (healthCircle) healthCircle.style.strokeDashoffset = healthOffset;
-    document.getElementById('gauge-health-val').textContent = `${healthScore}%`;
-    document.getElementById('gauge-health-desc').textContent = healthScore >= 85 ? 'Excelente' : (healthScore >= 70 ? 'Bueno' : 'Requiere Atención');
-  } catch (e) {
-    console.error('Failed to load diagnostics:', e);
+  const alerts = [];
+  let score = 95;
+  (hw.recommendations || []).forEach((r) => { score -= 10; alerts.push({ level: 'warn', text: r }); });
+  if (diag.conflicts?.hasOverlayConflict) {
+    score -= 15;
+    alerts.push({ level: 'bad', text: `${diag.conflicts.warning} (${diag.conflicts.overlays.join(', ')})` });
   }
+  const logs = diag.eventLogs;
+  if (logs && (logs.bsodCount > 0 || logs.tdrCount > 0)) {
+    score -= 15;
+    alerts.push({ level: 'bad', text: `${logs.bsodCount} pantallazos azules y ${logs.tdrCount} reinicios del controlador gráfico en los últimos 14 días.` });
+  }
+  score = Math.max(40, Math.min(100, score));
+  setHealth(score, alerts.length);
+
+  const box = $('#diag-alerts');
+  box.hidden = alerts.length === 0;
+  box.innerHTML = alerts.map((a) =>
+    `<div class="alert ${a.level}">${icon('alert')}<div>${escapeHtml(a.text)}</div></div>`).join('');
 }
 
-// 2. 1-Click Modes
-const MODE_ICONS = {
-  gaming: { icon: '🎮', style: 'gaming' },
-  competitive: { icon: '🎯', style: 'competitive' },
-  ultimate: { icon: '🚀', style: 'ultimate' },
-  work: { icon: '💼', style: 'work' },
-  battery: { icon: '🔋', style: 'battery' }
-};
-
-async function loadModes() {
-  const container = document.getElementById('modes-container');
-  container.innerHTML = '<p class="text-muted">Cargando perfiles...</p>';
-
+/* ---------- profiles / modes ---------- */
+async function loadProfiles() {
   const data = await api('/api/profiles');
-  const currentModeId = data.currentMode?.id;
+  profiles = data.profiles || [];
+  currentModeId = data.currentMode ? data.currentMode.id : null;
+  updateModeLabel();
+  buildModeMenu();
+}
 
-  container.innerHTML = '';
-  data.profiles.forEach(p => {
-    const meta = MODE_ICONS[p.id] || { icon: '⚡', style: 'gaming' };
-    const card = document.createElement('div');
-    card.className = `mode-card ${currentModeId === p.id ? 'active-mode' : ''}`;
-    card.innerHTML = `
-      <div>
-        <div class="mode-badge-strip">
-          <div class="mode-icon ${meta.style}">${meta.icon}</div>
-          ${currentModeId === p.id ? '<span class="badge badge-success">Activo Ahora</span>' : '<span class="badge badge-mode">Listo</span>'}
-        </div>
-        <h3>${escapeHtml(p.name)}</h3>
-        <p>${escapeHtml(p.description)}</p>
-        <div class="text-muted" style="font-size:12px; margin-bottom:18px;">✨ Incluye ${p.tweakCount} ajustes de latencia y sistema</div>
-      </div>
-      <button class="btn ${currentModeId === p.id ? 'btn-secondary' : 'btn-primary'}" data-profile="${p.id}">
-        ${currentModeId === p.id ? 'Modo Actual' : 'Activar ' + p.name}
-      </button>
-    `;
+function updateModeLabel() {
+  const p = profiles.find((x) => x.id === currentModeId);
+  $('#mode-label').textContent = p ? `Modo ${p.name}` : 'Modo estándar';
+  buildModeMenu();
+}
 
-    const btn = card.querySelector('button');
-    if (currentModeId !== p.id) {
-      btn.addEventListener('click', async () => {
-        btn.textContent = 'Aplicando...';
-        playTone(587, 'sine', 0.1);
-        await api('/api/profile/apply', 'POST', { profileId: p.id });
-        playTone(880, 'sine', 0.2);
-        showToast('Perfil Activado', `Modo ${p.name} aplicado con éxito.`, 'success');
-        await loadModes();
-        await loadStatus();
-      });
+async function applyProfile(p, btn) {
+  if (btn) btn.disabled = true;
+  const res = await api('/api/profile/apply', 'POST', { profileId: p.id });
+  if (btn) btn.disabled = false;
+  if (!res.success) {
+    showToast('No se pudo aplicar el modo', res.error || 'Error desconocido', 'error');
+    return;
+  }
+  if (res.appliedCount < p.tweakCount) {
+    showToast(`Modo ${p.name} aplicado en parte`, `${res.appliedCount} de ${p.tweakCount} ajustes. Algunos necesitan permisos de administrador.`, 'warning');
+  } else {
+    showToast(`Modo ${p.name} activado`, `${res.appliedCount} ajustes aplicados.`, 'success');
+  }
+  await loadStatus();
+  if (currentTab === 'modes') renderModes();
+}
+
+function restoreDefaults() {
+  showConfirm(
+    'Restaurar estado original',
+    'Se deshacerán todos los ajustes aplicados por Cands Optimizer y se restaurará el plan de energía equilibrado.',
+    async () => {
+      const res = await api('/api/profile/restore', 'POST');
+      if (!res.success) { showToast('No se pudo restaurar', res.error || 'Error desconocido', 'error'); return; }
+      showToast('Restauración completa', `${res.revertedCount} ajustes deshechos.`, 'success');
+      await loadStatus();
+      if (currentTab === 'catalog') loadCatalog();
+      if (currentTab === 'modes') renderModes();
+      if (currentTab === 'history') loadHistory();
     }
+  );
+}
 
-    container.appendChild(card);
+function renderModes() {
+  const box = $('#modes-container');
+  box.innerHTML = '';
+  profiles.forEach((p) => {
+    const active = p.id === currentModeId;
+    const card = document.createElement('div');
+    card.className = `card mode${active ? ' active' : ''}`;
+    card.innerHTML = `
+      <div class="mode-head"><span class="qi">${icon(MODE_ICON[p.id] || 'zap')}</span>${active ? '<span class="badge ok">Activo</span>' : ''}</div>
+      <h3>${escapeHtml(p.name)}</h3>
+      <p>${escapeHtml(p.description)}</p>
+      <span class="mono">${p.tweakCount} ajustes</span>
+      <button class="btn ${active ? 'btn-outline' : 'btn-light'}" ${active ? 'disabled' : ''}>${active ? 'Modo actual' : 'Activar'}</button>`;
+    if (!active) {
+      const btn = $('button', card);
+      btn.addEventListener('click', () => applyProfile(p, btn));
+    }
+    box.appendChild(card);
   });
 }
 
-// 3. Tweaks Catalog
+/* Mode dropdown */
+const modeTrigger = $('#mode-trigger');
+const modeMenu = $('#mode-menu');
+
+function buildModeMenu() {
+  const items = [`<button role="menuitemradio" aria-checked="${currentModeId === null}" data-mode="">${icon('layers')}Modo estándar${icon('check', 'ic-sm check')}</button>`, '<hr>'];
+  profiles.forEach((p) => {
+    items.push(`<button role="menuitemradio" aria-checked="${p.id === currentModeId}" data-mode="${escapeHtml(p.id)}">${icon(MODE_ICON[p.id] || 'zap')}${escapeHtml(p.name)}${icon('check', 'ic-sm check')}</button>`);
+  });
+  modeMenu.innerHTML = items.join('');
+}
+
+function setMenu(open) {
+  modeMenu.hidden = !open;
+  modeTrigger.setAttribute('aria-expanded', String(open));
+  if (open) $('button', modeMenu)?.focus();
+}
+
+modeTrigger.addEventListener('click', () => setMenu(modeMenu.hidden));
+modeMenu.addEventListener('click', (e) => {
+  const item = e.target.closest('button[data-mode]');
+  if (!item) return;
+  setMenu(false);
+  modeTrigger.focus();
+  const id = item.dataset.mode;
+  if (id === (currentModeId || '')) return;
+  if (!id) restoreDefaults();
+  else applyProfile(profiles.find((p) => p.id === id));
+});
+modeMenu.addEventListener('keydown', (e) => {
+  const items = $$('button', modeMenu);
+  const i = items.indexOf(document.activeElement);
+  if (e.key === 'ArrowDown') { e.preventDefault(); items[(i + 1) % items.length].focus(); }
+  if (e.key === 'ArrowUp') { e.preventDefault(); items[(i - 1 + items.length) % items.length].focus(); }
+  if (e.key === 'Escape') { setMenu(false); modeTrigger.focus(); }
+});
+document.addEventListener('click', (e) => {
+  if (!modeMenu.hidden && !e.target.closest('#mode-dropdown')) setMenu(false);
+});
+
+/* ---------- catalog ---------- */
 async function loadCatalog() {
   const data = await api('/api/catalog');
   allTweaks = data.catalog || [];
-
-  // Dynamic category pills
-  const uniqueCats = Array.from(new Set(allTweaks.map(t => t.sec))).filter(Boolean);
-  const categories = ['all', ...uniqueCats];
-  const pillsBox = document.getElementById('category-pills');
-  pillsBox.innerHTML = '';
-
-  categories.forEach(cat => {
-    const count = cat === 'all' ? allTweaks.length : allTweaks.filter(t => t.sec === cat).length;
-    const btn = document.createElement('button');
-    btn.className = `pill ${cat === currentCategory ? 'active' : ''}`;
-    btn.innerHTML = `${cat.charAt(0).toUpperCase() + cat.slice(1)} <span style="opacity:0.7; font-size:10px;">${count}</span>`;
-    btn.addEventListener('click', () => {
-      document.querySelectorAll('.pill').forEach(p => p.classList.remove('active'));
-      btn.classList.add('active');
+  const cats = ['all', ...Array.from(new Set(allTweaks.map((t) => t.sec))).filter(Boolean)];
+  const pills = $('#category-pills');
+  pills.innerHTML = '';
+  cats.forEach((cat) => {
+    const count = cat === 'all' ? allTweaks.length : allTweaks.filter((t) => t.sec === cat).length;
+    const b = document.createElement('button');
+    b.className = 'pill';
+    b.setAttribute('aria-pressed', String(cat === currentCategory));
+    b.innerHTML = `${escapeHtml(catLabel(cat))} <small>${count}</small>`;
+    b.addEventListener('click', () => {
       currentCategory = cat;
+      $$('.pill', pills).forEach((p) => p.setAttribute('aria-pressed', String(p === b)));
       renderCatalog();
     });
-    pillsBox.appendChild(btn);
+    pills.appendChild(b);
   });
-
   renderCatalog();
 }
 
 function renderCatalog() {
-  const container = document.getElementById('tweaks-container');
-  container.innerHTML = '';
+  const box = $('#tweaks-container');
+  const q = searchQuery.toLowerCase();
+  const rows = allTweaks.filter((t) =>
+    (currentCategory === 'all' || t.sec === currentCategory) &&
+    (!q || t.title.toLowerCase().includes(q) || (t.desc || '').toLowerCase().includes(q)));
 
-  const filtered = allTweaks.filter(t => {
-    const matchesCat = currentCategory === 'all' || t.sec === currentCategory;
-    const matchesSearch = !searchQuery ||
-      t.title.toLowerCase().includes(searchQuery.toLowerCase()) ||
-      t.desc.toLowerCase().includes(searchQuery.toLowerCase());
-    return matchesCat && matchesSearch;
-  });
-
-  if (filtered.length === 0) {
-    container.innerHTML = '<p class="text-muted" style="padding:20px; text-align:center;">No se encontraron ajustes con los filtros seleccionados.</p>';
-    return;
-  }
-
-  filtered.forEach(tweak => {
-    const item = document.createElement('div');
-    item.className = 'tweak-item';
-    item.innerHTML = `
-      <div class="tweak-info">
-        <div class="tweak-title-row">
-          <span class="tweak-title">${escapeHtml(tweak.title)}</span>
-          <span class="badge badge-mode">${escapeHtml(tweak.sec)}</span>
-          ${tweak.restart === 'reboot' ? '<span class="badge badge-warning">Reinicio</span>' : ''}
-          ${tweak.profile === 'basic' ? '<span class="badge badge-success">Seguro</span>' : '<span class="badge badge-primary">Avanzado</span>'}
-        </div>
-        <div class="tweak-desc">${escapeHtml(tweak.desc)}</div>
+  if (!rows.length) { box.innerHTML = '<div class="empty">No hay ajustes que coincidan.</div>'; return; }
+  box.innerHTML = '';
+  rows.forEach((t) => {
+    const row = document.createElement('div');
+    row.className = 'item';
+    const badges = [
+      `<span class="badge">${escapeHtml(catLabel(t.sec))}</span>`,
+      t.restart === 'reboot' ? '<span class="badge warn">Reinicio</span>' : '',
+      (t.profile === 'high' || t.profile === 'max') ? '<span class="badge">Avanzado</span>' : ''
+    ].join('');
+    row.innerHTML = `
+      <div class="item-main">
+        <div class="item-title">${escapeHtml(t.title)}${badges}</div>
+        <div class="item-desc">${escapeHtml(t.desc)}</div>
       </div>
-      <label class="switch">
-        <input type="checkbox" ${tweak.isApplied ? 'checked' : ''} data-id="${tweak.id}">
-        <span class="slider"></span>
-      </label>
-    `;
-
-    const checkbox = item.querySelector('input');
-    checkbox.addEventListener('change', async () => {
-      playTone(checkbox.checked ? 600 : 400, 'sine', 0.08);
-      if (checkbox.checked) {
-        const res = await api('/api/tweak/apply', 'POST', { tweakId: tweak.id });
-        if (res.success) {
-          tweak.isApplied = true;
-          showToast('Ajuste Aplicado', tweak.title, 'success');
-        } else {
-          checkbox.checked = false;
-          showToast('Error', res.error || 'No se pudo aplicar', 'error');
-        }
+      <label class="switch"><input type="checkbox" role="switch" aria-label="${escapeHtml(t.title)}" ${t.isApplied ? 'checked' : ''}><span class="track"></span></label>`;
+    const input = $('input', row);
+    input.addEventListener('change', async () => {
+      const want = input.checked;
+      input.disabled = true;
+      const res = await api(want ? '/api/tweak/apply' : '/api/tweak/revert', 'POST', { tweakId: t.id });
+      input.disabled = false;
+      if (res.success) {
+        t.isApplied = want;
+        showToast(want ? 'Ajuste aplicado' : 'Ajuste revertido', t.title, want ? 'success' : 'info');
       } else {
-        const res = await api('/api/tweak/revert', 'POST', { tweakId: tweak.id });
-        if (res.success) {
-          tweak.isApplied = false;
-          showToast('Ajuste Revertido', tweak.title, 'info');
-        }
+        input.checked = !want;
+        showToast('No se pudo cambiar el ajuste', res.error || 'Prueba a abrir la app como administrador.', 'error');
       }
-      await loadStatus();
+      loadStatus();
     });
-
-    container.appendChild(item);
+    box.appendChild(row);
   });
 }
 
-document.getElementById('catalog-search')?.addEventListener('input', (e) => {
-  searchQuery = e.target.value.trim();
-  renderCatalog();
-});
+$('#catalog-search').addEventListener('input', (e) => { searchQuery = e.target.value.trim(); renderCatalog(); });
 
-// 4. Game Center
+/* ---------- game center ---------- */
 async function loadGameCenter() {
   const data = await api('/api/booster/status');
-  const box = document.getElementById('active-games-list');
-  const badge = document.getElementById('booster-badge');
-
-  if (data.activeGames && data.activeGames.length > 0) {
-    badge.textContent = `Optimizando (${data.activeGames.length})`;
-    badge.className = 'badge badge-success';
-    box.innerHTML = '';
-    data.activeGames.forEach(g => {
-      const div = document.createElement('div');
-      div.className = 'alert alert-success';
-      div.innerHTML = `<span>🚀</span> <div><strong>${escapeHtml(g.name)}</strong> activo — Prioridad Alta asignada, Temporizador persistente 0.5ms y Memoria RAM liberada.</div>`;
-      box.appendChild(div);
-    });
+  const list = $('#active-games-list');
+  const badge = $('#booster-badge');
+  const games = data.activeGames || [];
+  if (games.length) {
+    badge.textContent = `Optimizando ${games.length}`;
+    badge.className = 'badge ok';
+    list.innerHTML = games.map((g) =>
+      `<div class="alert ok">${icon('check')}<div><strong>${escapeHtml(g.name)}</strong> — prioridad alta, temporizador 0.5 ms y memoria liberada.</div></div>`).join('');
   } else {
     badge.textContent = 'En espera';
-    badge.className = 'badge badge-mode';
-    box.innerHTML = '<p class="text-muted">No hay juegos en ejecución detectados actualmente. Al abrir un juego reconocido (Roblox, Valorant, CS2, Fortnite, etc.) se optimizará automáticamente.</p>';
+    badge.className = 'badge';
+    list.innerHTML = '<div class="empty">No hay ningún juego en ejecución. Al abrir uno reconocido se optimizará solo.</div>';
   }
 }
 
-document.getElementById('btn-add-game')?.addEventListener('click', async () => {
-  const input = document.getElementById('custom-game-input');
-  const exe = input.value.trim();
-  if (exe && exe.toLowerCase().endsWith('.exe')) {
-    showToast('Juego Registrado', `${exe} añadido al catálogo de auto-booster.`, 'success');
+$('#add-game-form').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const input = $('#custom-game-input');
+  const res = await api('/api/booster/game', 'POST', { exe: input.value.trim() });
+  if (res.success) {
+    showToast('Juego añadido', `${res.exe} se optimizará cuando se abra.`, 'success');
     input.value = '';
-    loadGameCenter();
   } else {
-    showToast('Nombre Inválido', 'Introduce un ejecutable terminado en .exe', 'error');
+    showToast('Ejecutable no válido', res.error || 'Debe terminar en .exe', 'error');
+    input.focus();
   }
 });
 
-// 5. Deep Cleaner
-async function loadCleaner() {
-  const container = document.getElementById('cleaner-targets-container');
-  container.innerHTML = '<p class="text-muted" style="padding:20px; text-align:center;">Pulsa "Analizar Espacio" para calcular archivos temporales y cachés de sombreadores.</p>';
+/* ---------- cleaner ---------- */
+const SHADER_IDS = ['dx_cache', 'nvidia_cache', 'amd_cache'];
+const TEMP_IDS = ['user_temp', 'windows_temp', 'crash_dumps'];
+
+$('#btn-scan-cleaner').addEventListener('click', async () => {
+  const btn = $('#btn-scan-cleaner');
+  btn.disabled = true; btn.textContent = 'Analizando…';
+  const data = await api('/api/cleaner/scan', 'POST');
+  btn.disabled = false; btn.textContent = 'Analizar espacio';
+  if (!data.targets) { showToast('No se pudo analizar', data.error || 'Error desconocido', 'error'); return; }
+
+  $('#cleaner-total-space').textContent = `${data.totalMb} MB encontrados`;
+  const box = $('#cleaner-targets-container');
+  box.innerHTML = '';
+  data.targets.forEach((t) => {
+    const row = document.createElement('div');
+    row.className = 'item';
+    row.innerHTML = `
+      <div class="item-main">
+        <div class="item-title">${escapeHtml(t.name)}<span class="badge">${escapeHtml(t.mb)} MB · ${t.files} archivos</span></div>
+        <div class="item-desc">${escapeHtml(t.desc)}</div>
+      </div>
+      <label class="switch"><input type="checkbox" role="switch" aria-label="${escapeHtml(t.name)}" checked data-target-id="${escapeHtml(t.id)}"><span class="track"></span></label>`;
+    box.appendChild(row);
+  });
+});
+
+function selectCleaner(pred) {
+  $$('#cleaner-targets-container input[type="checkbox"]').forEach((c) => { c.checked = pred(c.dataset.targetId); });
+}
+$('#btn-select-all-cleaner').addEventListener('click', () => selectCleaner(() => true));
+$('#btn-select-shaders-cleaner').addEventListener('click', () => selectCleaner((id) => SHADER_IDS.includes(id)));
+$('#btn-select-temp-cleaner').addEventListener('click', () => selectCleaner((id) => TEMP_IDS.includes(id)));
+
+$('#btn-run-cleaner').addEventListener('click', async () => {
+  const ids = $$('#cleaner-targets-container input:checked').map((c) => c.dataset.targetId);
+  if (!ids.length) { showToast('Nada seleccionado', 'Analiza el espacio y marca qué limpiar.', 'warning'); return; }
+  const btn = $('#btn-run-cleaner');
+  btn.disabled = true; btn.textContent = 'Limpiando…';
+  const res = await api('/api/cleaner/clean', 'POST', { targetIds: ids });
+  btn.disabled = false; btn.textContent = 'Limpiar seleccionados';
+  if (!res.success) { showToast('No se pudo limpiar', res.error || 'Error desconocido', 'error'); return; }
+  const skipped = res.inUseFiles ? ` ${res.inUseFiles} en uso omitidos.` : '';
+  showToast('Limpieza completada', `${res.freedMb} MB liberados.${skipped}`, 'success');
+  $('#btn-scan-cleaner').click();
+});
+
+/* ---------- network ---------- */
+$('#btn-benchmark-dns').addEventListener('click', async () => {
+  const btn = $('#btn-benchmark-dns');
+  btn.disabled = true; btn.textContent = 'Midiendo…';
+  const data = await api('/api/network/dns/benchmark');
+  btn.disabled = false; btn.textContent = 'Medir latencia DNS';
+  if (!data.results) { showToast('No se pudo medir', data.error || 'Error desconocido', 'error'); return; }
+
+  const box = $('#dns-results-container');
+  box.innerHTML = '';
+  data.results.forEach((p, i) => {
+    const row = document.createElement('div');
+    row.className = 'item';
+    row.innerHTML = `
+      <div class="item-main">
+        <div class="item-title">${escapeHtml(p.name)}${i === 0 ? '<span class="badge ok">Más rápido</span>' : ''}</div>
+        <div class="item-desc mono">${escapeHtml(p.primary)} · ${escapeHtml(p.secondary)}</div>
+      </div>
+      <strong class="mono">${p.latencyMs} ms</strong>
+      <button class="btn btn-outline btn-sm">Aplicar</button>`;
+    $('button', row).addEventListener('click', async () => {
+      const res = await api('/api/network/dns/apply', 'POST', { providerId: p.id });
+      if (res.success) showToast('DNS cambiado', `Ahora usas ${p.name}.`, 'success');
+      else showToast('No se pudo cambiar el DNS', res.error || 'Prueba a abrir la app como administrador.', 'error');
+    });
+    box.appendChild(row);
+  });
+});
+
+$('#btn-flush-dns').addEventListener('click', async () => {
+  const res = await api('/api/network/dns/flush', 'POST');
+  if (res.success) showToast('Caché DNS vaciada', 'La caché del cliente DNS de Windows se ha limpiado.', 'success');
+  else showToast('No se pudo vaciar la caché', res.error || 'Error desconocido', 'error');
+});
+
+/* ---------- lab ---------- */
+const avg = (a) => (a.reduce((x, y) => x + y, 0) / a.length).toFixed(2);
+
+async function labMeasure(which) {
+  const btn = $(which === 'before' ? '#btn-lab-measure-before' : '#btn-lab-measure-after');
+  const label = btn.textContent;
+  btn.disabled = true; btn.textContent = 'Midiendo…';
+  const res = await api('/api/lab/benchmark', 'POST', { iterations: 15 });
+  btn.disabled = false; btn.textContent = label;
+  if (!res.batch) { showToast('Medición fallida', res.error || 'Error desconocido', 'error'); return null; }
+  $(which === 'before' ? '#lab-stats-before' : '#lab-stats-after').innerHTML =
+    `Media <strong>${avg(res.batch)} ms</strong> · 15 pasadas`;
+  return res.batch;
 }
 
-document.getElementById('btn-scan-cleaner')?.addEventListener('click', async () => {
-  const btn = document.getElementById('btn-scan-cleaner');
-  btn.textContent = 'Analizando...';
-  playTone(520, 'sine', 0.1);
-  const data = await api('/api/cleaner/scan', 'POST');
-  btn.textContent = 'Analizar Espacio';
+$('#btn-lab-measure-before').addEventListener('click', async () => {
+  const batch = await labMeasure('before');
+  if (batch) { labBefore = batch; showToast('Referencia guardada', `Media ${avg(batch)} ms.`, 'info'); }
+});
 
-  document.getElementById('cleaner-total-space').textContent = `Espacio encontrado: ${data.totalMb} MB`;
+$('#btn-lab-measure-after').addEventListener('click', async () => {
+  if (!labBefore) { showToast('Falta el paso 1', 'Primero mide el estado antes del cambio.', 'warning'); return; }
+  const after = await labMeasure('after');
+  if (!after) return;
+  const cmp = await api('/api/lab/compare', 'POST', { batchBefore: labBefore, batchAfter: after });
+  if (cmp.error) { showToast('No se pudo comparar', cmp.error, 'error'); return; }
+  const color = cmp.verdict === 'significant_gain' ? 'var(--ok)' : cmp.verdict === 'significant_regression' ? 'var(--bad)' : 'var(--text)';
+  $('#lab-verdict-text').innerHTML = `
+    <p style="font-size:19px;font-weight:600;color:${color};margin-bottom:8px">${escapeHtml(cmp.verdictText)}</p>
+    <p class="mono">Antes <strong>${cmp.meanBefore} ms</strong> · Después <strong>${cmp.meanAfter} ms</strong> · Cambio <strong>${cmp.pctChange} %</strong> · p = <strong>${cmp.pValue}</strong> · t = <strong>${cmp.tStatistic}</strong></p>`;
+});
 
-  const container = document.getElementById('cleaner-targets-container');
-  container.innerHTML = '';
-
-  data.targets.forEach(t => {
-    const row = document.createElement('div');
-    row.className = 'tweak-item';
-    row.innerHTML = `
-      <div class="tweak-info">
-        <div class="tweak-title-row">
-          <span class="tweak-title">${escapeHtml(t.name)}</span>
-          <span class="badge badge-primary">${t.mb} MB (${t.files} archivos)</span>
-        </div>
-        <div class="tweak-desc">${escapeHtml(t.desc)}</div>
-      </div>
-      <label class="switch">
-        <input type="checkbox" checked data-target-id="${t.id}" data-category="${t.id.includes('cache') ? 'shader' : 'temp'}">
-        <span class="slider"></span>
-      </label>
-    `;
-    container.appendChild(row);
+/* ---------- aim: sensitivity converter ---------- */
+$('#btn-convert-sens').addEventListener('click', async () => {
+  const res = await api('/api/aim/convert', 'POST', {
+    fromGame: $('#sens-from-game').value, toGame: $('#sens-to-game').value,
+    sens: $('#sens-value').value, dpi: $('#sens-dpi').value
   });
+  if (res.error) { showToast('No se pudo convertir', res.error, 'error'); return; }
+  $('#sens-res-val').textContent = res.targetSens;
+  $('#sens-res-cm').textContent = `${res.cm360} cm`;
 });
 
-document.getElementById('btn-select-all-cleaner')?.addEventListener('click', () => {
-  document.querySelectorAll('#cleaner-targets-container input[type="checkbox"]').forEach(c => c.checked = true);
-});
-
-document.getElementById('btn-select-shaders-cleaner')?.addEventListener('click', () => {
-  document.querySelectorAll('#cleaner-targets-container input[type="checkbox"]').forEach(c => {
-    const id = c.getAttribute('data-target-id') || '';
-    c.checked = id.includes('cache') || id.includes('dx') || id.includes('nvidia') || id.includes('amd');
-  });
-});
-
-document.getElementById('btn-select-temp-cleaner')?.addEventListener('click', () => {
-  document.querySelectorAll('#cleaner-targets-container input[type="checkbox"]').forEach(c => {
-    const id = c.getAttribute('data-target-id') || '';
-    c.checked = id.includes('temp') || id.includes('crash');
-  });
-});
-
-document.getElementById('btn-run-cleaner')?.addEventListener('click', async () => {
-  const checkboxes = document.querySelectorAll('#cleaner-targets-container input[type="checkbox"]:checked');
-  const ids = Array.from(checkboxes).map(c => c.getAttribute('data-target-id'));
-
-  if (ids.length === 0) {
-    showToast('Selección Vacía', 'Selecciona al menos un elemento para limpiar.', 'warning');
-    return;
-  }
-
-  const btn = document.getElementById('btn-run-cleaner');
-  btn.textContent = 'Limpiando...';
-  const res = await api('/api/cleaner/clean', 'POST', { targetIds: ids });
-  btn.textContent = 'Limpiar Elementos Marcados';
-
-  playTone(800, 'sine', 0.25);
-  showToast('Limpieza Exitosa', `${res.freedMb} MB liberados (${res.deletedFiles} archivos eliminados).`, 'success');
-  document.getElementById('btn-scan-cleaner').click();
-});
-
-// 6. Network & DNS
-document.getElementById('btn-benchmark-dns')?.addEventListener('click', async () => {
-  const btn = document.getElementById('btn-benchmark-dns');
-  btn.textContent = 'Midiendo...';
-  playTone(440, 'sine', 0.1);
-  const data = await api('/api/network/dns/benchmark');
-  btn.textContent = 'Medir Latencia DNS';
-
-  const container = document.getElementById('dns-results-container');
-  container.innerHTML = '';
-
-  data.results.forEach((p, idx) => {
-    const card = document.createElement('div');
-    card.className = 'card';
-    card.style.display = 'flex';
-    card.style.justifyContent = 'space-between';
-    card.style.alignItems = 'center';
-    card.style.marginBottom = '12px';
-    card.innerHTML = `
-      <div>
-        <div style="font-weight:800; font-size:15px; display:flex; align-items:center; gap:8px;">
-          ${p.name} ${idx === 0 ? '<span class="badge badge-success">Más Rápido</span>' : ''}
-        </div>
-        <div class="text-muted" style="font-size:12px; margin-top:4px;">Primario: ${p.primary} | Secundario: ${p.secondary}</div>
-      </div>
-      <div style="display:flex; align-items:center; gap:18px;">
-        <span style="font-size:20px; font-weight:800; font-family:var(--font-mono); color:${p.latencyMs < 20 ? 'var(--accent-emerald)' : 'var(--accent-amber)'};">${p.latencyMs} ms</span>
-        <button class="btn btn-secondary btn-sm" data-dns-id="${p.id}">Aplicar</button>
-      </div>
-    `;
-
-    card.querySelector('button').addEventListener('click', async () => {
-      await api('/api/network/dns/apply', 'POST', { providerId: p.id });
-      playTone(700, 'sine', 0.15);
-      showToast('DNS Cambiado', `Servidor DNS cambiado a ${p.name}`, 'success');
-    });
-
-    container.appendChild(card);
-  });
-});
-
-document.getElementById('btn-flush-dns')?.addEventListener('click', async () => {
-  await api('/api/network/dns/flush', 'POST');
-  playTone(600, 'sine', 0.15);
-  showToast('Caché Vaciada', 'Caché DNS de Windows vaciada exitosamente.', 'success');
-});
-
-// 7. Lab Mode A/B
-document.getElementById('btn-lab-measure-before')?.addEventListener('click', async () => {
-  const btn = document.getElementById('btn-lab-measure-before');
-  btn.textContent = 'Midiendo 15 pasadas...';
-  playTone(400, 'sine', 0.1);
-  const res = await api('/api/lab/benchmark', 'POST', { iterations: 15 });
-  btn.textContent = 'Medir ANTES (15 pasadas)';
-  labBeforeData = res.batch;
-
-  const avg = (labBeforeData.reduce((a, b) => a + b, 0) / labBeforeData.length).toFixed(2);
-  document.getElementById('lab-stats-before').innerHTML = `
-    <strong>Media:</strong> ${avg} ms<br>
-    <div style="font-size:11px; color:var(--text-dim); margin-top:4px;">Pasadas: [${labBeforeData.slice(0, 5).join(', ')}...]</div>
-  `;
-  showToast('Medición Completada', `Referencia base: ${avg} ms`, 'info');
-});
-
-document.getElementById('btn-lab-measure-after')?.addEventListener('click', async () => {
-  if (!labBeforeData) {
-    showToast('Falta Paso 1', 'Primero ejecuta la medición ANTES.', 'warning');
-    return;
-  }
-
-  const btn = document.getElementById('btn-lab-measure-after');
-  btn.textContent = 'Midiendo 15 pasadas...';
-  playTone(500, 'sine', 0.1);
-  const res = await api('/api/lab/benchmark', 'POST', { iterations: 15 });
-  btn.textContent = 'Medir DESPUÉS (15 pasadas)';
-  labAfterData = res.batch;
-
-  const avg = (labAfterData.reduce((a, b) => a + b, 0) / labAfterData.length).toFixed(2);
-  document.getElementById('lab-stats-after').innerHTML = `
-    <strong>Media:</strong> ${avg} ms<br>
-    <div style="font-size:11px; color:var(--text-dim); margin-top:4px;">Pasadas: [${labAfterData.slice(0, 5).join(', ')}...]</div>
-  `;
-
-  // Compare
-  const cmp = await api('/api/lab/compare', 'POST', {
-    batchBefore: labBeforeData,
-    batchAfter: labAfterData
-  });
-
-  const verdictText = document.getElementById('lab-verdict-text');
-  playTone(cmp.isSignificant ? 880 : 300, 'sine', 0.2);
-
-  verdictText.innerHTML = `
-    <h4 style="color:${cmp.isSignificant ? 'var(--accent-emerald)' : 'var(--text-muted)'}; font-size:19px; margin-bottom:10px;">${cmp.verdictText}</h4>
-    <div style="display:grid; grid-template-columns: 1fr 1fr; gap:10px; font-family:var(--font-mono); font-size:13px;">
-      <div><strong>Media Antes:</strong> ${cmp.meanBefore} ms</div>
-      <div><strong>Media Después:</strong> ${cmp.meanAfter} ms</div>
-      <div><strong>Variación:</strong> ${cmp.pctChange}%</div>
-      <div><strong>Valor p:</strong> ${cmp.pValue} (${cmp.pValue < 0.05 ? 'Significativo' : 'Ruido'})</div>
-    </div>
-  `;
-});
-
-// 8. Aim Trainer & Reaction Test
-// 8.1 Sensitivity Converter
-document.getElementById('btn-convert-sens')?.addEventListener('click', async () => {
-  const fromGame = document.getElementById('sens-from-game').value;
-  const toGame = document.getElementById('sens-to-game').value;
-  const sens = document.getElementById('sens-value').value;
-  const dpi = document.getElementById('sens-dpi').value;
-
-  const res = await api('/api/aim/convert', 'POST', { fromGame, toGame, sens, dpi });
-  document.getElementById('sens-res-val').textContent = res.targetSens;
-  document.getElementById('sens-res-cm').textContent = `${res.cm360} cm`;
-  playTone(700, 'sine', 0.05);
-});
-
-// 8.2 Reaction Time Test
+/* ---------- aim: reaction ---------- */
+const reactionBox = $('#reaction-box');
+const reactionText = $('#reaction-text');
 let reactionState = 'idle';
 let reactionTimer = null;
 let reactionStart = 0;
+const setReaction = (cls, text) => { reactionBox.className = `reaction ${cls}`; reactionText.textContent = text; };
 
-const reactionBox = document.getElementById('reaction-box');
-const reactionText = document.getElementById('reaction-text');
-
-reactionBox?.addEventListener('click', () => {
+reactionBox.addEventListener('click', () => {
   if (reactionState === 'idle') {
     reactionState = 'waiting';
-    reactionBox.className = 'reaction-box waiting';
-    reactionText.textContent = 'Espera al color VERDE...';
-    playTone(300, 'sine', 0.05);
-
-    const delay = 1500 + Math.random() * 3000;
+    setReaction('waiting', 'Espera al verde…');
     reactionTimer = setTimeout(() => {
       reactionState = 'ready';
-      reactionBox.className = 'reaction-box ready';
-      reactionText.textContent = '¡¡CLIC AHORA!!';
-      playTone(900, 'sine', 0.12);
+      setReaction('ready', '¡Ahora!');
       reactionStart = performance.now();
-    }, delay);
+    }, 1500 + Math.random() * 3000);
   } else if (reactionState === 'waiting') {
     clearTimeout(reactionTimer);
     reactionState = 'idle';
-    reactionBox.className = 'reaction-box too-soon';
-    reactionText.textContent = '¡Demasiado pronto! Haz clic para reintentar';
-    playTone(200, 'sawtooth', 0.15);
-  } else if (reactionState === 'ready') {
-    const elapsed = Math.round(performance.now() - reactionStart);
+    setReaction('too-soon', 'Demasiado pronto. Haz clic para reintentar');
+  } else {
+    const ms = Math.round(performance.now() - reactionStart);
     reactionState = 'idle';
-    reactionBox.className = 'reaction-box';
-    reactionText.textContent = `${elapsed} ms — Haz clic para repetir`;
-    document.getElementById('reaction-stats').textContent = `Último tiempo: ${elapsed} ms`;
-    playTone(800, 'sine', 0.1);
+    setReaction('idle', `${ms} ms · Haz clic para repetir`);
+    $('#reaction-stats').textContent = `Último: ${ms} ms`;
   }
 });
 
-// 8.3 Interactive Aim Target Flick Canvas Game
-const canvas = document.getElementById('aim-canvas');
-const ctx = canvas?.getContext('2d');
-let aimGameActive = false;
-let aimGameTime = 30;
-let aimScore = 0;
-let aimTotalClicks = 0;
-let aimTarget = null;
-let aimTimer = null;
+/* ---------- aim: target trainer ---------- */
+const canvas = $('#aim-canvas');
+const ctx = canvas.getContext('2d');
+let aimActive = false, aimTime = 30, aimHits = 0, aimClicks = 0, aimTarget = null, aimTimer = null;
+let audioCtx = null;
+
+function blip(freq, dur) {
+  try {
+    audioCtx = audioCtx || new (window.AudioContext || window.webkitAudioContext)();
+    const o = audioCtx.createOscillator(), g = audioCtx.createGain();
+    o.frequency.value = freq; g.gain.setValueAtTime(0.08, audioCtx.currentTime);
+    g.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + dur);
+    o.connect(g); g.connect(audioCtx.destination); o.start(); o.stop(audioCtx.currentTime + dur);
+  } catch { /* audio unavailable */ }
+}
+
+function drawAim() {
+  ctx.clearRect(0, 0, canvas.width, canvas.height);
+  ctx.strokeStyle = 'rgba(255,255,255,.05)';
+  ctx.lineWidth = 1;
+  for (let x = 0; x <= canvas.width; x += 40) { ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, canvas.height); ctx.stroke(); }
+  for (let y = 0; y <= canvas.height; y += 40) { ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(canvas.width, y); ctx.stroke(); }
+  if (!aimTarget) return;
+  const { x, y, r } = aimTarget;
+  ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.fillStyle = '#f5f5f5'; ctx.fill();
+  ctx.beginPath(); ctx.arc(x, y, r * 0.62, 0, Math.PI * 2); ctx.fillStyle = '#121212'; ctx.fill();
+  ctx.beginPath(); ctx.arc(x, y, r * 0.28, 0, Math.PI * 2); ctx.fillStyle = '#f5f5f5'; ctx.fill();
+}
 
 function spawnTarget() {
-  if (!canvas) return;
-  const radius = 22;
-  const x = radius + Math.random() * (canvas.width - radius * 2);
-  const y = radius + Math.random() * (canvas.height - radius * 2);
-  aimTarget = { x, y, r: radius, born: Date.now() };
+  const r = 24;
+  aimTarget = { x: r + Math.random() * (canvas.width - 2 * r), y: r + Math.random() * (canvas.height - 2 * r), r };
+  drawAim();
 }
 
-function drawAimCanvas() {
-  if (!canvas || !ctx) return;
-  ctx.clearRect(0, 0, canvas.width, canvas.height);
-
-  // Background grid
-  ctx.strokeStyle = 'rgba(255, 255, 255, 0.03)';
-  ctx.lineWidth = 1;
-  for (let x = 0; x < canvas.width; x += 40) {
-    ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, canvas.height); ctx.stroke();
-  }
-  for (let y = 0; y < canvas.height; y += 40) {
-    ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(canvas.width, y); ctx.stroke();
-  }
-
-  // Target
-  if (aimTarget) {
-    // Outer glow
-    ctx.beginPath();
-    ctx.arc(aimTarget.x, aimTarget.y, aimTarget.r, 0, Math.PI * 2);
-    ctx.fillStyle = 'rgba(6, 182, 212, 0.25)';
-    ctx.fill();
-
-    // Outer ring
-    ctx.beginPath();
-    ctx.arc(aimTarget.x, aimTarget.y, aimTarget.r, 0, Math.PI * 2);
-    ctx.strokeStyle = '#06b6d4';
-    ctx.lineWidth = 3;
-    ctx.stroke();
-
-    // Inner Bullseye
-    ctx.beginPath();
-    ctx.arc(aimTarget.x, aimTarget.y, aimTarget.r * 0.4, 0, Math.PI * 2);
-    ctx.fillStyle = '#f43f5e';
-    ctx.fill();
-  }
-
-  if (aimGameActive) {
-    requestAnimationFrame(drawAimCanvas);
+function endAim(report) {
+  clearInterval(aimTimer);
+  const wasActive = aimActive;
+  aimActive = false;
+  aimTarget = null;
+  drawAim();
+  $('#aim-start-overlay').hidden = false;
+  if (wasActive && report) {
+    const acc = aimClicks ? Math.round((aimHits / aimClicks) * 100) : 0;
+    showToast('Entrenamiento terminado', `${aimHits} aciertos · ${acc} % de precisión.`, 'success');
   }
 }
 
-document.getElementById('btn-start-aim')?.addEventListener('click', () => {
-  document.getElementById('aim-start-overlay').style.display = 'none';
-  aimGameActive = true;
-  aimGameTime = 30;
-  aimScore = 0;
-  aimTotalClicks = 0;
+$('#btn-start-aim').addEventListener('click', () => {
+  $('#aim-start-overlay').hidden = true;
+  aimActive = true; aimTime = 30; aimHits = 0; aimClicks = 0;
+  $('#aim-game-stats').textContent = '30 s · 0 aciertos';
   spawnTarget();
-  drawAimCanvas();
-
   aimTimer = setInterval(() => {
-    aimGameTime--;
-    const acc = aimTotalClicks > 0 ? Math.round((aimScore / aimTotalClicks) * 100) : 100;
-    document.getElementById('aim-game-stats').textContent = `Tiempo: ${aimGameTime}s | Aciertos: ${aimScore} | Precisión: ${acc}%`;
-
-    if (aimGameTime <= 0) {
-      clearInterval(aimTimer);
-      aimGameActive = false;
-      aimTarget = null;
-      document.getElementById('aim-start-overlay').style.display = 'flex';
-      playTone(600, 'sine', 0.3);
-      showToast('Entrenamiento Completado', `Aciertos: ${aimScore} | Precisión: ${acc}%`, 'success');
-    }
+    aimTime -= 1;
+    const acc = aimClicks ? Math.round((aimHits / aimClicks) * 100) : 100;
+    $('#aim-game-stats').textContent = `${aimTime} s · ${aimHits} aciertos · ${acc} %`;
+    if (aimTime <= 0) endAim(true);
   }, 1000);
 });
 
-canvas?.addEventListener('mousedown', (e) => {
-  if (!aimGameActive || !aimTarget) return;
+canvas.addEventListener('mousedown', (e) => {
+  if (!aimActive || !aimTarget) return;
   const rect = canvas.getBoundingClientRect();
-  const scaleX = canvas.width / rect.width;
-  const scaleY = canvas.height / rect.height;
-  const clickX = (e.clientX - rect.left) * scaleX;
-  const clickY = (e.clientY - rect.top) * scaleY;
-
-  aimTotalClicks++;
-  const dist = Math.sqrt(Math.pow(clickX - aimTarget.x, 2) + Math.pow(clickY - aimTarget.y, 2));
-
-  if (dist <= aimTarget.r) {
-    aimScore++;
-    playTone(950, 'sine', 0.06);
-    spawnTarget();
-  } else {
-    playTone(180, 'sawtooth', 0.08);
-  }
+  const x = (e.clientX - rect.left) * (canvas.width / rect.width);
+  const y = (e.clientY - rect.top) * (canvas.height / rect.height);
+  aimClicks += 1;
+  if (Math.hypot(x - aimTarget.x, y - aimTarget.y) <= aimTarget.r) { aimHits += 1; blip(900, 0.06); spawnTarget(); }
+  else blip(180, 0.08);
 });
+drawAim();
 
-// 9. Full Factory Restore with Custom Modal Dialog
-document.getElementById('btn-quick-restore')?.addEventListener('click', () => {
-  showConfirm(
-    'Restaurar de Fábrica',
-    '¿Estás seguro de que deseas revertir todos los cambios de Windows a su valor original de fábrica? Esta acción no se puede deshacer.',
-    async () => {
-      const res = await api('/api/profile/restore', 'POST');
-      showToast('Restauración Completa', `${res.revertedCount} ajustes devueltos a su estado original.`, 'success');
-      setTimeout(() => location.reload(), 1500);
-    }
-  );
-});
+/* ---------- history ---------- */
+async function loadHistory() {
+  const data = await api('/api/catalog');
+  allTweaks = data.catalog || allTweaks;
+  const applied = allTweaks.filter((t) => t.isApplied);
+  const box = $('#history-log-container');
+  if (!applied.length) { box.innerHTML = '<div class="empty">No hay ajustes aplicados. Windows está como lo dejó el fabricante.</div>'; return; }
+  box.innerHTML = '';
+  applied.forEach((t) => {
+    const row = document.createElement('div');
+    row.className = 'item';
+    row.innerHTML = `
+      <div class="item-main">
+        <div class="item-title">${escapeHtml(t.title)}<span class="badge">${escapeHtml(catLabel(t.sec))}</span>${t.restart === 'reboot' ? '<span class="badge warn">Reinicio</span>' : ''}</div>
+        <div class="item-desc">${escapeHtml(t.desc)}</div>
+      </div>
+      <button class="btn btn-outline btn-sm">${icon('undo', 'ic-sm')}Deshacer</button>`;
+    $('button', row).addEventListener('click', async (e) => {
+      e.currentTarget.disabled = true;
+      const res = await api('/api/tweak/revert', 'POST', { tweakId: t.id });
+      if (res.success) { showToast('Ajuste revertido', t.title, 'info'); loadHistory(); loadStatus(); }
+      else { e.currentTarget.disabled = false; showToast('No se pudo revertir', res.error || 'Error desconocido', 'error'); }
+    });
+    box.appendChild(row);
+  });
+}
 
-document.getElementById('btn-full-restore')?.addEventListener('click', () => {
-  showConfirm(
-    'Restaurar de Fábrica',
-    '¿Estás seguro de que deseas revertir todos los cambios de Windows a su valor original de fábrica? Esta acción no se puede deshacer.',
-    async () => {
-      const res = await api('/api/profile/restore', 'POST');
-      showToast('Restauración Completa', `${res.revertedCount} ajustes devueltos a su estado original.`, 'success');
-      setTimeout(() => location.reload(), 1500);
-    }
-  );
-});
+$('#btn-full-restore').addEventListener('click', restoreDefaults);
 
-// Keep-alive heartbeat & clean shutdown
-setInterval(() => {
-  fetch('/api/heartbeat').catch(() => {});
-}, 2500);
+/* ---------- boot ---------- */
+setInterval(() => { fetch('/api/heartbeat').catch(() => {}); }, 2500);
+setInterval(() => { if (!document.hidden && currentTab === 'dashboard') loadStatus(); }, 4000);
 
-
-
-// Initial boot
-loadStatus();
-loadDiagnostics();
-loadCatalog();
-setInterval(loadStatus, 4000);
+(async function init() {
+  await loadProfiles();
+  const fromHash = location.hash.slice(1);
+  navigate(TABS[fromHash] ? fromHash : 'dashboard');
+})();
