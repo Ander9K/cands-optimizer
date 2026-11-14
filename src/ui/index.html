@@ -40,6 +40,11 @@
       <symbol id="i-alert" viewBox="0 0 24 24"><path d="M12 3 2 20h20z"/><path d="M12 10v4M12 17h.01"/></symbol>
       <symbol id="i-play" viewBox="0 0 24 24"><path d="M7 4.5v15l12-7.5z"/></symbol>
       <symbol id="i-undo" viewBox="0 0 24 24"><path d="M9 14 4 9l5-5"/><path d="M4 9h10a6 6 0 0 1 0 12h-3"/></symbol>
+      <symbol id="i-activity" viewBox="0 0 24 24"><path d="M3 12h4l3-8 4 16 3-8h4"/></symbol>
+      <symbol id="i-gauge" viewBox="0 0 24 24"><path d="M4 17a8.5 8.5 0 1 1 16 0"/><path d="m12 17 4-5"/></symbol>
+      <symbol id="i-list-check" viewBox="0 0 24 24"><path d="M10 6h10M10 12h10M10 18h10"/><path d="m3.5 6 1.5 1.5L7.5 5M3.5 12l1.5 1.5L7.5 11M3.5 18l1.5 1.5L7.5 17"/></symbol>
+      <symbol id="i-arrows" viewBox="0 0 24 24"><path d="M7 4v16M4 7l3-3 3 3M17 20V4M14 17l3 3 3-3"/></symbol>
+      <symbol id="i-signal" viewBox="0 0 24 24"><path d="M4 20v-4M9 20v-8M14 20V8M19 20V4"/></symbol>
       <symbol id="i-brand" viewBox="0 0 48 40"><path d="M16 5h29l-4 8.5H20c-3 0-4.3 1.2-4.3 3.7v5.6c0 2.5 1.3 3.7 4.3 3.7h21l-4 8.5H16C9 35 5 31 5 24.5v-9C5 9 9 5 16 5z" fill="currentColor" stroke="none"/></symbol>
     </defs>
   </svg>
@@ -212,12 +217,74 @@
         <!-- RED -->
         <section id="view-network" class="view" hidden aria-labelledby="h-network">
           <h1 id="h-network">Red y DNS</h1>
-          <p class="lead">Compara la velocidad de resolución de varios servidores DNS y aplica el más rápido.</p>
-          <div class="row mb">
-            <button class="btn btn-light" id="btn-benchmark-dns">Medir latencia DNS</button>
-            <button class="btn btn-outline" id="btn-flush-dns">Vaciar caché DNS</button>
+          <p class="lead">Mide tu latencia, comprueba que la conexión sea estable, encuentra el DNS más rápido y revisa cómo está configurada tu red.</p>
+
+          <div class="card panel">
+            <div class="panel-head">
+              <span class="kicker">Latencia por paquete</span>
+              <label for="net-target" class="sr-only">Destino</label>
+              <select id="net-target" class="input select-sm"></select>
+              <button class="btn btn-light panel-action" id="btn-ping"><svg class="ic" aria-hidden="true"><use href="#i-play"/></svg><span>Medir 40 paquetes</span></button>
+            </div>
+            <div class="chart" id="ping-chart" role="img" aria-label="Gráfica de latencia por paquete. Sin datos todavía."></div>
+            <div class="metrics" aria-live="polite">
+              <div class="metric"><span class="kicker"><svg class="ic ic-sm" aria-hidden="true"><use href="#i-activity"/></svg>Ping medio</span><strong id="m-avg">—</strong></div>
+              <div class="metric"><span class="kicker"><svg class="ic ic-sm" aria-hidden="true"><use href="#i-signal"/></svg>Jitter</span><strong id="m-jitter">—</strong></div>
+              <div class="metric"><span class="kicker"><svg class="ic ic-sm" aria-hidden="true"><use href="#i-x-circle"/></svg>Pérdida</span><strong id="m-loss">—</strong></div>
+              <div class="metric"><span class="kicker"><svg class="ic ic-sm" aria-hidden="true"><use href="#i-arrows"/></svg>Mín / Máx / P95</span><strong id="m-range">—</strong></div>
+            </div>
+            <p class="muted note">Cada paquete es un saludo TCP al puerto 443 del destino, así que no depende del idioma de Windows ni de que el ping (ICMP) esté permitido.</p>
           </div>
-          <div class="list" id="dns-results-container"></div>
+
+          <div class="card panel">
+            <div class="panel-head">
+              <div>
+                <h3 class="card-title">Estabilidad de la conexión</h3>
+                <p class="muted">Un minuto de ping al destino elegido arriba: picos, pérdidas y cortes, medidos.</p>
+              </div>
+              <button class="btn btn-outline panel-action" id="btn-stability"><svg class="ic" aria-hidden="true"><use href="#i-activity"/></svg><span>Probar 60 s</span></button>
+            </div>
+            <div class="chart" id="stab-chart" role="img" aria-label="Gráfica de estabilidad. Sin datos todavía."></div>
+            <p class="mono" id="stab-summary" aria-live="polite"></p>
+          </div>
+
+          <div class="grid-2 net-pair">
+            <div class="card panel">
+              <div class="panel-head">
+                <div>
+                  <h3 class="card-title">Bufferbloat</h3>
+                  <p class="muted">Cuánto sube tu ping cuando alguien descarga o ve vídeos. Tarda unos 20 segundos.</p>
+                </div>
+                <button class="btn btn-outline panel-action" id="btn-bufferbloat"><svg class="ic" aria-hidden="true"><use href="#i-gauge"/></svg><span>Probar</span></button>
+              </div>
+              <div id="bb-result" class="result" aria-live="polite"></div>
+            </div>
+
+            <div class="card panel">
+              <div class="panel-head">
+                <div>
+                  <h3 class="card-title">DNS más rápido</h3>
+                  <p class="muted">Compara varios servidores DNS y te dice cuál responde antes.</p>
+                </div>
+                <div class="row">
+                  <button class="btn btn-ghost btn-sm" id="btn-flush-dns">Vaciar caché</button>
+                  <button class="btn btn-outline panel-action" id="btn-benchmark-dns"><svg class="ic" aria-hidden="true"><use href="#i-signal"/></svg><span>Medir</span></button>
+                </div>
+              </div>
+              <div class="list" id="dns-results-container"></div>
+            </div>
+          </div>
+
+          <div class="card panel">
+            <div class="panel-head">
+              <div>
+                <h3 class="card-title">Auditoría de red</h3>
+                <p class="muted">Revisa cómo está configurada tu red y te dice qué mejorar.</p>
+              </div>
+              <button class="btn btn-outline panel-action" id="btn-audit"><svg class="ic" aria-hidden="true"><use href="#i-list-check"/></svg><span>Auditar</span></button>
+            </div>
+            <div id="audit-results" class="alerts audit" aria-live="polite"></div>
+          </div>
         </section>
 
         <!-- LABORATORIO -->

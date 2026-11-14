@@ -294,6 +294,37 @@ select.input { color-scheme: dark; }
 .modal-card h2 { font-size: 20px; }
 .modal-card .row { margin-top: 12px; }
 
+/* Network page */
+.panel + .panel, .grid-2.net-pair + .panel { margin-top: 16px; }
+.panel-head { display: flex; align-items: center; flex-wrap: wrap; gap: 12px 16px; }
+.panel-head > .panel-action, .panel-head > .row { margin-left: auto; }
+.panel-head > div:first-child:not(.row) { flex: 1 1 220px; min-width: 0; }
+.row .panel-action { margin-left: 0; }
+.kicker { display: inline-flex; align-items: center; gap: 8px; font-family: var(--mono); font-size: 12px; letter-spacing: .14em; text-transform: uppercase; color: var(--muted); }
+.select-sm { width: 230px; min-height: 36px; padding: 0 12px; }
+.chart { margin: 14px 0 6px; }
+.chart svg { display: block; width: 100%; height: auto; }
+.chart .g { stroke: rgba(255, 255, 255, .08); stroke-width: 1; }
+.chart .axis { fill: #8c8c8c; font: 11px var(--mono); }
+.chart .line { fill: none; stroke: #e5e5e5; stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
+.chart .area { fill: rgba(255, 255, 255, .06); stroke: none; }
+.chart .dot { fill: #e5e5e5; }
+.chart .lost { fill: var(--bad); }
+.metrics { display: grid; grid-template-columns: repeat(4, 1fr); gap: 16px 24px; margin-top: 10px; }
+.metric strong { display: block; margin-top: 8px; font-size: 30px; font-weight: 700; letter-spacing: -.5px; line-height: 1.1; }
+.metric strong small { font-size: 14px; font-weight: 500; color: var(--muted); letter-spacing: 0; margin-left: 4px; }
+.note { font-size: 13px; margin-top: 14px; }
+.result:empty, .alerts:empty { display: none; }
+.result { margin-top: 16px; }
+.grade-row { display: flex; align-items: center; gap: 16px; }
+.grade { display: grid; place-items: center; width: 72px; height: 72px; flex: none; border-radius: 12px; font-size: 34px; font-weight: 700; background: var(--raised); border: 1px solid #4a4a4a; }
+.grade.poor { border-color: #7f2a2a; color: #fecaca; }
+.grade-row p + p { margin-top: 2px; }
+.grade-row .mono strong { white-space: nowrap; }
+.alert.info .ic { color: var(--muted); }
+.net-pair .list { margin-top: 14px; }
+@media (max-width: 900px) { .metrics { grid-template-columns: repeat(2, 1fr); } }
+
 /* Narrow windows: collapse sidebar to icons */
 @media (max-width: 1020px) {
   .sidebar { width: 72px; padding: 16px 8px; }

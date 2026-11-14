@@ -8,6 +8,7 @@ import { createServer } from '../src/server.js';
 import { StateManager } from '../src/engine/state.js';
 import { Executor } from '../src/engine/executor.js';
 import { GameBooster } from '../src/engine/game-booster.js';
+import { NetworkEngine } from '../src/engine/network.js';
 
 describe('Server REST API & Security Shield', () => {
   let serverInstance;
@@ -32,12 +33,19 @@ describe('Server REST API & Security Shield', () => {
       setPriority() {}, setAffinity() {}, setTimer() {}, trimWorkingSet() {}
     };
 
+    const fakeNetwork = new NetworkEngine({
+      tcpProbe: async () => 15,
+      loadGenerator: { start: () => ({ bytes: () => 1000, stop: async () => ({ mbps: 50 }) }) },
+      auditSource: async () => ({ adapters: [{ name: 'Ethernet', wifi: false, speedMbps: 1000 }], dns: ['1.1.1.1'], vpn: [] })
+    });
+
     const s = await createServer({
       stateManager: state,
       executor,
       port: 0,
       disableBooster: true,
       gameBooster: new GameBooster({ processApi: mockProcessApi }),
+      network: fakeNetwork,
       diagnostics: mockDiagnostics
     });
     serverInstance = s.server;
@@ -146,5 +154,56 @@ describe('Server REST API & Security Shield', () => {
     assert.strictEqual(ok.status, 200);
     const status = await (await fetch(`${baseUrl}/api/booster/status`)).json();
     assert.ok(status.catalog.includes('MiJuego.exe'));
+  });
+
+  describe('network measurement endpoints', () => {
+    const post = (p, body, auth = true) => fetch(`${baseUrl}${p}`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', ...(auth ? { 'X-Auth-Token': token } : {}) },
+      body: JSON.stringify(body)
+    });
+
+    test('GET /api/network/targets lists DNS providers', async () => {
+      const data = await (await fetch(`${baseUrl}/api/network/targets`)).json();
+      assert.ok(data.targets.some((t) => t.id === 'cloudflare'));
+    });
+
+    test('POST /api/network/ping requires the token', async () => {
+      assert.equal((await post('/api/network/ping', { providerId: 'cloudflare' }, false)).status, 401);
+    });
+
+    test('POST /api/network/ping returns samples and summary, clamping count', async () => {
+      const res = await post('/api/network/ping', { providerId: 'cloudflare', count: 5 });
+      assert.equal(res.status, 200);
+      const data = await res.json();
+      assert.equal(data.samples.length, 5);
+      assert.equal(data.summary.avg, 15);
+
+      const big = await (await post('/api/network/ping', { providerId: 'cloudflare', count: 100000 })).json();
+      assert.equal(big.samples.length, 100);
+    });
+
+    test('POST /api/network/ping rejects an unknown provider with 400', async () => {
+      assert.equal((await post('/api/network/ping', { providerId: 'nope', count: 1 })).status, 400);
+    });
+
+    test('POST /api/network/stats summarises client-collected samples and validates input', async () => {
+      const ok = await (await post('/api/network/stats', { samples: [10, 20, null] })).json();
+      assert.equal(ok.lossPct, 33.3);
+      assert.equal((await post('/api/network/stats', { samples: 'x' })).status, 400);
+      assert.equal((await post('/api/network/stats', { samples: new Array(1001).fill(1) })).status, 400);
+      assert.equal((await post('/api/network/stats', { samples: [1, 'abc'] })).status, 400);
+    });
+
+    test('POST /api/network/bufferbloat returns grade', async () => {
+      const data = await (await post('/api/network/bufferbloat', { providerId: 'cloudflare' })).json();
+      assert.equal(data.success, true);
+      assert.equal(data.grade, 'A+');
+    });
+
+    test('POST /api/network/audit returns findings', async () => {
+      const data = await (await post('/api/network/audit', {})).json();
+      assert.ok(data.findings.length > 0);
+    });
   });
 });

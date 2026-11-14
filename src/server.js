@@ -9,7 +9,7 @@ import { Executor } from './engine/executor.js';
 import { ProfileManager } from './engine/profiles.js';
 import { GameBooster } from './engine/game-booster.js';
 import { SystemCleaner } from './engine/cleaner.js';
-import { NetworkEngine } from './engine/network.js';
+import { NetworkEngine, summarizeLatency } from './engine/network.js';
 import { DiagnosticsScanner } from './engine/diagnostics.js';
 import { LabEngine } from './engine/lab.js';
 import { AimTools } from './engine/aim-tools.js';
@@ -241,6 +241,54 @@ export async function createServer(options = {}) {
       if (pathname === '/api/network/dns/flush' && method === 'POST') {
         const result = await network.flushDns();
         sendJson(200, result);
+        return;
+      }
+
+      if (pathname === '/api/network/targets' && method === 'GET') {
+        sendJson(200, { targets: network.getProviders() });
+        return;
+      }
+
+      if (pathname === '/api/network/ping' && method === 'POST') {
+        const body = await readJson();
+        if (!network.getProviders().some((p) => p.id === body.providerId)) {
+          sendJson(400, { error: 'Destino no válido.' });
+          return;
+        }
+        const count = Math.min(100, Math.max(1, parseInt(body.count, 10) || 1));
+        const intervalMs = Math.min(2000, Math.max(0, parseInt(body.intervalMs, 10) || 0));
+        sendJson(200, await network.measureLatency(body.providerId, { count, intervalMs }));
+        return;
+      }
+
+      if (pathname === '/api/network/stats' && method === 'POST') {
+        const { samples } = await readJson();
+        const valid = Array.isArray(samples) && samples.length <= 1000 &&
+          samples.every((s) => s === null || (typeof s === 'number' && Number.isFinite(s)));
+        if (!valid) {
+          sendJson(400, { error: 'Muestras no válidas.' });
+          return;
+        }
+        sendJson(200, summarizeLatency(samples));
+        return;
+      }
+
+      if (pathname === '/api/network/bufferbloat' && method === 'POST') {
+        const body = await readJson();
+        if (!network.getProviders().some((p) => p.id === body.providerId)) {
+          sendJson(400, { error: 'Destino no válido.' });
+          return;
+        }
+        sendJson(200, await network.measureBufferbloat(body.providerId));
+        return;
+      }
+
+      if (pathname === '/api/network/audit' && method === 'POST') {
+        try {
+          sendJson(200, await network.auditNetwork());
+        } catch (e) {
+          sendJson(500, { error: e.message });
+        }
         return;
       }
 

@@ -98,6 +98,7 @@ let labBefore = null;
 function navigate(tab) {
   if (!TABS[tab]) return;
   if (currentTab === 'aim' && tab !== 'aim') endAim(false);
+  if (currentTab === 'network' && tab !== 'network') netRun.stop = true;
   currentTab = tab;
 
   $$('.view').forEach((v) => { v.hidden = v.id !== `view-${tab}`; });
@@ -116,6 +117,7 @@ function navigate(tab) {
   if (tab === 'catalog') loadCatalog();
   if (tab === 'gamecenter') loadGameCenter();
   if (tab === 'cleaner') $('#cleaner-targets-container').innerHTML = '';
+  if (tab === 'network') loadNetTargets();
   if (tab === 'history') loadHistory();
 }
 
@@ -459,11 +461,156 @@ $('#btn-run-cleaner').addEventListener('click', async () => {
 });
 
 /* ---------- network ---------- */
-$('#btn-benchmark-dns').addEventListener('click', async () => {
-  const btn = $('#btn-benchmark-dns');
-  btn.disabled = true; btn.textContent = 'Midiendo…';
+const NET_PACKETS = 40;
+const NET_STABILITY_SECONDS = 60;
+const netRun = { active: null, stop: false };
+const sleepMs = (ms) => new Promise((r) => setTimeout(r, ms));
+const setLabel = (btn, text) => { const s = $('span', btn); if (s) s.textContent = text; };
+const NET_BUTTONS = ['#btn-ping', '#btn-stability', '#btn-bufferbloat', '#btn-audit', '#btn-benchmark-dns'];
+
+function setNetBusy(activeSel, stoppable = false) {
+  netRun.active = activeSel;
+  NET_BUTTONS.forEach((sel) => { $(sel).disabled = activeSel !== null && !(sel === activeSel && stoppable); });
+}
+
+async function loadNetTargets() {
+  const sel = $('#net-target');
+  if (sel.options.length) return;
+  const data = await api('/api/network/targets');
+  (data.targets || []).forEach((t) => sel.add(new Option(t.name, t.id)));
+}
+
+function niceCeil(v) {
+  for (const s of [20, 50, 100, 200, 500, 1000, 2000]) if (v <= s) return s;
+  return Math.ceil(v / 1000) * 1000;
+}
+
+function renderChart(el, samples, label, slots = 0) {
+  const W = 1000, H = 160, L = 46, R = 10, T = 12, B = 20;
+  const valid = samples.filter((s) => typeof s === 'number');
+  const top = niceCeil(Math.max(20, ...valid));
+  const n = Math.max(samples.length, slots);
+  const x = (i) => L + (n <= 1 ? 0 : (i / (n - 1)) * (W - L - R));
+  const y = (v) => T + (H - T - B) * (1 - Math.min(v, top) / top);
+  const base = y(0);
+
+  let svg = [0, 0.25, 0.5, 0.75, 1].map((f) => {
+    const yy = y(top * f);
+    const lab = f === 0 || f === 0.5 || f === 1 ? `<text class="axis" x="${L - 8}" y="${yy + 4}" text-anchor="end">${Math.round(top * f)}</text>` : '';
+    return `<line class="g" x1="${L}" x2="${W - R}" y1="${yy}" y2="${yy}"/>${lab}`;
+  }).join('');
+
+  // split into runs of consecutive received packets
+  const runs = [];
+  let cur = [];
+  samples.forEach((s, i) => {
+    if (typeof s === 'number') cur.push([x(i), y(s)]);
+    else { if (cur.length) runs.push(cur); cur = []; svg += `<rect class="lost" x="${x(i) - 1.5}" y="${base - 9}" width="3" height="9" rx="1"/>`; }
+  });
+  if (cur.length) runs.push(cur);
+  runs.forEach((r) => {
+    if (r.length === 1) { svg += `<circle class="dot" cx="${r[0][0]}" cy="${r[0][1]}" r="3"/>`; return; }
+    const pts = r.map((p) => `${p[0].toFixed(1)} ${p[1].toFixed(1)}`);
+    svg += `<path class="area" d="M${r[0][0].toFixed(1)} ${base} L${pts.join(' L')} L${r[r.length - 1][0].toFixed(1)} ${base}Z"/>`;
+    svg += `<path class="line" d="M${pts.join(' L')}"/>`;
+  });
+
+  el.innerHTML = `<svg viewBox="0 0 ${W} ${H}" aria-hidden="true">${svg}</svg>`;
+  el.setAttribute('aria-label', label);
+}
+
+const fmt = (v, unit) => (v == null ? '—' : `${v}<small>${unit}</small>`);
+function showPingStats(s) {
+  $('#m-avg').innerHTML = fmt(s.avg, 'ms');
+  $('#m-jitter').innerHTML = fmt(s.jitter, 'ms');
+  $('#m-loss').innerHTML = s.sent ? fmt(s.lossPct, '%') : '—';
+  $('#m-range').innerHTML = s.avg == null ? '—' : `${s.min} / ${s.max} / ${s.p95}<small>ms</small>`;
+}
+
+// Sequential single-packet probes so the chart and metrics update live.
+async function runProbes({ total, intervalMs, chartEl, onStats }) {
+  const providerId = $('#net-target').value;
+  const samples = [];
+  while (samples.length < total && !netRun.stop) {
+    const t0 = performance.now();
+    const res = await api('/api/network/ping', 'POST', { providerId, count: 1 });
+    if (!res.samples) return { samples, error: res.error || 'Error desconocido' };
+    samples.push(res.samples[0]);
+    renderChart(chartEl, samples, `Latencia de ${samples.length} paquetes`, total);
+    onStats(await api('/api/network/stats', 'POST', { samples }));
+    const wait = intervalMs - (performance.now() - t0);
+    if (wait > 0 && samples.length < total && !netRun.stop) await sleepMs(wait);
+  }
+  return { samples };
+}
+
+async function netTest(sel, idleLabel, busyLabel, job, stoppable = false) {
+  if (netRun.active === sel) { netRun.stop = true; return; } // second click = stop
+  const btn = $(sel);
+  netRun.stop = false;
+  setNetBusy(sel, stoppable);
+  setLabel(btn, busyLabel);
+  try { await job(); } finally {
+    setNetBusy(null);
+    setLabel(btn, idleLabel);
+  }
+}
+
+$('#btn-ping').addEventListener('click', () => netTest('#btn-ping', `Medir ${NET_PACKETS} paquetes`, 'Detener', async () => {
+  const { samples, error } = await runProbes({ total: NET_PACKETS, intervalMs: 100, chartEl: $('#ping-chart'), onStats: showPingStats });
+  if (error) showToast('No se pudo medir', error, 'error');
+  else if (samples.length && samples.every((s) => s === null)) showToast('Sin respuesta', 'Ningún paquete llegó al destino. Prueba con otro servidor o revisa tu conexión.', 'warning');
+}, true));
+
+$('#btn-stability').addEventListener('click', () => netTest('#btn-stability', 'Probar 60 s', 'Detener', async () => {
+  const summary = $('#stab-summary');
+  summary.textContent = 'Midiendo…';
+  let last = null;
+  const { samples, error } = await runProbes({
+    total: NET_STABILITY_SECONDS, intervalMs: 1000, chartEl: $('#stab-chart'),
+    onStats: (s) => {
+      last = s;
+      const lost = s.sent - s.received;
+      summary.textContent = `${s.sent}/${NET_STABILITY_SECONDS} s · ${s.peaks} picos · ${lost} pérdidas · ${s.outages} cortes · ping medio ${s.avg ?? '—'} ms · p95 ${s.p95 ?? '—'} ms`;
+    }
+  });
+  if (error) { summary.textContent = ''; showToast('No se pudo medir', error, 'error'); return; }
+  if (last && samples.length === NET_STABILITY_SECONDS) {
+    const ok = last.outages === 0 && last.lossPct < 1 && last.peaks <= 2;
+    showToast(ok ? 'Conexión estable' : 'Conexión con problemas', ok ? 'Sin cortes ni pérdidas relevantes en un minuto.' : `${last.outages} cortes, ${last.lossPct} % de pérdida, ${last.peaks} picos.`, ok ? 'success' : 'warning');
+  }
+}, true));
+
+$('#btn-bufferbloat').addEventListener('click', () => netTest('#btn-bufferbloat', 'Probar', 'Midiendo…', async () => {
+  const box = $('#bb-result');
+  box.innerHTML = '<p class="muted">Midiendo ping en reposo y bajo descarga. Tarda unos 20 segundos.</p>';
+  const r = await api('/api/network/bufferbloat', 'POST', { providerId: $('#net-target').value });
+  if (!r.success) { box.innerHTML = ''; showToast('No se pudo medir', r.error || 'Error desconocido', 'error'); return; }
+  const poor = r.grade === 'D' || r.grade === 'F';
+  const advice = r.grade === 'A+' || r.grade === 'A' ? 'Tu conexión aguanta bien cuando la red está ocupada.'
+    : r.grade === 'B' ? 'Se nota algo si alguien descarga mientras juegas.'
+    : 'Si tu ping se dispara cuando alguien descarga, activa «QoS» o «Smart Queue» en tu router: no se puede hacer desde Windows.';
+  box.innerHTML = `
+    <div class="grade-row">
+      <div class="grade${poor ? ' poor' : ''}" aria-label="Nota ${escapeHtml(r.grade)}">${escapeHtml(r.grade)}</div>
+      <div>
+        <p class="mono">En reposo <strong>${r.idleAvg} ms</strong> · con descarga <strong>${r.loadedAvg} ms</strong> · <strong>${r.increaseMs > 0 ? '+' : ''}${r.increaseMs} ms</strong></p>
+        <p class="mono">Descarga generada ≈ <strong>${r.mbps} Mbps</strong></p>
+        <p class="muted">${advice}</p>
+      </div>
+    </div>`;
+}));
+
+$('#btn-audit').addEventListener('click', () => netTest('#btn-audit', 'Auditar', 'Revisando…', async () => {
+  const r = await api('/api/network/audit', 'POST', {});
+  if (!r.findings) { showToast('No se pudo auditar', r.error || 'Error desconocido', 'error'); return; }
+  const ICON = { ok: 'check', info: 'info', warn: 'alert', bad: 'alert' };
+  $('#audit-results').innerHTML = r.findings.map((f) =>
+    `<div class="alert ${f.level}">${icon(ICON[f.level] || 'info')}<div>${escapeHtml(f.text)}</div></div>`).join('');
+}));
+
+$('#btn-benchmark-dns').addEventListener('click', () => netTest('#btn-benchmark-dns', 'Medir', 'Midiendo…', async () => {
   const data = await api('/api/network/dns/benchmark');
-  btn.disabled = false; btn.textContent = 'Medir latencia DNS';
   if (!data.results) { showToast('No se pudo medir', data.error || 'Error desconocido', 'error'); return; }
 
   const box = $('#dns-results-container');
@@ -481,17 +628,20 @@ $('#btn-benchmark-dns').addEventListener('click', async () => {
     $('button', row).addEventListener('click', async () => {
       const res = await api('/api/network/dns/apply', 'POST', { providerId: p.id });
       if (res.success) showToast('DNS cambiado', `Ahora usas ${p.name}.`, 'success');
-      else showToast('No se pudo cambiar el DNS', res.error || 'Prueba a abrir la app como administrador.', 'error');
+      else showToast('No se pudo cambiar el DNS', res.error || 'Abre la app como administrador.', 'error');
     });
     box.appendChild(row);
   });
-});
+}));
 
 $('#btn-flush-dns').addEventListener('click', async () => {
   const res = await api('/api/network/dns/flush', 'POST');
   if (res.success) showToast('Caché DNS vaciada', 'La caché del cliente DNS de Windows se ha limpiado.', 'success');
   else showToast('No se pudo vaciar la caché', res.error || 'Error desconocido', 'error');
 });
+
+renderChart($('#ping-chart'), [], 'Gráfica de latencia por paquete. Sin datos todavía.');
+renderChart($('#stab-chart'), [], 'Gráfica de estabilidad. Sin datos todavía.');
 
 /* ---------- lab ---------- */
 const avg = (a) => (a.reduce((x, y) => x + y, 0) / a.length).toFixed(2);
