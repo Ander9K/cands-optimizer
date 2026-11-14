@@ -1,9 +1,9 @@
 /* Cands Optimizer — neutral monochrome dark system */
 :root {
-  --bg: #121212;
+  --bg: #1b1b1c;
   --bg-sidebar: #0e0e0e;
-  --card: #191919;
-  --card-hover: #202020;
+  --card: #141415;
+  --card-hover: #1b1b1c;
   --raised: #262626;
   --border: #333333;
   --border-strong: #4a4a4a;
@@ -84,15 +84,26 @@ input, select { font: inherit; color: inherit; }
   height: 60px; flex: none;
   display: flex; align-items: center; justify-content: space-between;
   padding: 0 24px;
+  background: #121213;
   border-bottom: 1px solid var(--border);
 }
 .breadcrumb { display: flex; align-items: center; gap: 10px; color: var(--muted); }
 .breadcrumb strong { color: var(--text); font-weight: 600; }
 .breadcrumb .sep { opacity: .6; }
 
-.content { flex: 1; overflow-y: auto; padding: 28px 28px 36px; outline: none; }
+/* Page background: charcoal with soft centre light and a faint 40px grid */
+.content {
+  flex: 1; overflow-y: auto; padding: 28px 28px 36px; outline: none;
+  background-color: var(--bg);
+  background-image:
+    linear-gradient(rgba(255, 255, 255, .05) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(255, 255, 255, .05) 1px, transparent 1px),
+    radial-gradient(ellipse 80% 70% at 50% 30%, #202021 0%, #1b1b1c 55%, #171718 100%);
+  background-size: 40px 40px, 40px 40px, 100% 100%;
+  background-attachment: local, local, scroll;
+}
 .content::-webkit-scrollbar { width: 10px; }
-.content::-webkit-scrollbar-thumb { background: #333; border-radius: 6px; border: 2px solid var(--bg); }
+.content::-webkit-scrollbar-thumb { background: #3a3a3a; border-radius: 6px; border: 2px solid #1b1b1c; }
 
 .view { animation: view-in var(--t-med) var(--ease); max-width: 1180px; }
 @keyframes view-in { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } }
@@ -108,7 +119,7 @@ h2 { font-size: 28px; font-weight: 700; letter-spacing: -.3px; line-height: 1.2;
 .mono strong { color: var(--text); font-weight: 600; }
 
 /* Cards */
-.card { background: var(--card); border: 1px solid var(--border); border-radius: var(--r-lg); padding: 20px; }
+.card { background: var(--card); border: 1px solid var(--border); border-radius: var(--r-lg); padding: 20px; box-shadow: inset 0 1px 0 rgba(255, 255, 255, .035); }
 .view > .card + .card, .view > .card + .list, .view > .list + .card { margin-top: 16px; }
 
 .hero { display: flex; align-items: center; justify-content: space-between; gap: 24px; padding: 26px 30px; }
