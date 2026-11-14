@@ -84,9 +84,11 @@ export class DiagnosticsScanner {
     this.wmiSource = options.wmiSource || defaultWmiSource;
     this.eventLogSource = options.eventLogSource || defaultEventLogSource;
     this.procSource = options.runningProcessesSource || defaultRunningProcessesSource;
+    this._cachedHw = null;
   }
 
   async scanHardware() {
+    if (this._cachedHw) return this._cachedHw;
     const wmi = await this.wmiSource();
     const memSticks = Array.isArray(wmi.memory) ? wmi.memory : (wmi.memory ? [wmi.memory] : []);
     const totalRamGB = memSticks.reduce((acc, stick) => acc + (stick.capacityGB || 0), 0);
@@ -102,7 +104,7 @@ export class DiagnosticsScanner {
       recommendations.push('Equipo portátil detectado. Para jugar al máximo rendimiento conéctalo siempre a la corriente.');
     }
 
-    return {
+    const result = {
       cpu: wmi.cpu,
       gpu: primaryGpu,
       allGpus: wmi.gpus || [],
@@ -114,6 +116,8 @@ export class DiagnosticsScanner {
       disks: wmi.disks || [],
       recommendations
     };
+    this._cachedHw = result;
+    return result;
   }
 
   async scanEventLogs() {
