@@ -1,4 +1,4 @@
-import { spawnSync } from 'node:child_process';
+import { spawn, spawnSync } from 'node:child_process';
 import os from 'node:os';
 
 export const DEFAULT_GAMES = [
@@ -24,6 +24,10 @@ export const DEFAULT_GAMES = [
 ];
 
 class WindowsProcessApi {
+  constructor() {
+    this.timerProcess = null;
+  }
+
   getRunningProcesses() {
     try {
       const script = `Get-Process | Where-Object { $_.MainWindowHandle -ne 0 -or $_.ProcessName -match 'Roblox|cs2|VALORANT|Fortnite|Minecraft' } | Select-Object Id, ProcessName, @{Name='Name';Expression={$_.ProcessName + '.exe'}} | ConvertTo-Json`;
@@ -56,10 +60,17 @@ class WindowsProcessApi {
   trimWorkingSet(pid) {
     try {
       const script = `
+        Add-Type -TypeDefinition @"
+        using System;
+        using System.Runtime.InteropServices;
+        public class MemoryCleaner {
+            [DllImport("psapi.dll")]
+            public static extern bool EmptyWorkingSet(IntPtr hProcess);
+        }
+"@ -ErrorAction SilentlyContinue
         $p = Get-Process -Id ${pid} -ErrorAction SilentlyContinue
         if ($p) {
-          $p.MinWorkingSet = [System.IntPtr]::Zero
-          $p.MaxWorkingSet = [System.IntPtr]::Zero
+          [MemoryCleaner]::EmptyWorkingSet($p.Handle) | Out-Null
         }
       `;
       spawnSync('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', script]);
@@ -67,22 +78,35 @@ class WindowsProcessApi {
   }
 
   setTimer(resolution) {
-    // In Windows, high-resolution 0.5 ms timer is requested via timeBeginPeriod or NtSetTimerResolution
-    try {
-      const period = resolution <= 0.5 ? 1 : 0;
-      const script = `
-        Add-Type -TypeDefinition @"
-        using System;
-        using System.Runtime.InteropServices;
-        public class WinMM {
-            [DllImport("winmm.dll")] public static extern uint timeBeginPeriod(uint uPeriod);
-            [DllImport("winmm.dll")] public static extern uint timeEndPeriod(uint uPeriod);
-        }
+    if (resolution <= 0.5) {
+      if (!this.timerProcess) {
+        // Spawn persistent process that holds 0.5ms resolution while alive
+        const script = `
+          Add-Type -TypeDefinition @"
+          using System;
+          using System.Runtime.InteropServices;
+          public class HighResTimer {
+              [DllImport("ntdll.dll")]
+              public static extern int NtSetTimerResolution(uint desiredResolution, bool setResolution, out uint currentResolution);
+          }
 "@
-        if (${period} -eq 1) { [WinMM]::timeBeginPeriod(1) } else { [WinMM]::timeEndPeriod(1) }
-      `;
-      spawnSync('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', script]);
-    } catch {}
+          \$cur = 0
+          [HighResTimer]::NtSetTimerResolution(5000, \$true, [ref]\$cur)
+          [Console]::ReadLine()
+        `;
+        this.timerProcess = spawn('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', script], {
+          stdio: ['pipe', 'ignore', 'ignore']
+        });
+      }
+    } else {
+      if (this.timerProcess) {
+        try {
+          this.timerProcess.stdin?.write('\n');
+          this.timerProcess.kill();
+        } catch {}
+        this.timerProcess = null;
+      }
+    }
   }
 }
 

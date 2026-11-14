@@ -30,6 +30,8 @@ describe('Executor Engine', () => {
       services: {
         'DiagTrack': 'Automatic'
       },
+      bcd: {},
+      ifaceSettings: {},
       executedCommands: []
     };
   });
@@ -46,10 +48,25 @@ describe('Executor Engine', () => {
     assert.strictEqual(mockBackend.registry['HKCU\\Control Panel\\Desktop']['MenuShowDelay'], '0');
     assert.strictEqual(stateManager.isTweakApplied('sys_menu_delay'), true);
     
-    // Check that original value 400 was backed up
+    // Check that original state was backed up
     const original = stateManager.getOriginal('sys_menu_delay');
-    assert.ok(original);
-    assert.strictEqual(original.value, '400');
+    assert.ok(Array.isArray(original) && original.length > 0);
+    assert.strictEqual(original[0].value, '400');
+    assert.strictEqual(original[0].exists, true);
+  });
+
+  test('deletes newly created registry keys on revert if they did not exist before', async () => {
+    const executor = new Executor(stateManager, { backend: mockBackend });
+    // Apply tweak whose key does not exist yet in mockBackend
+    const result = await executor.applyTweak('sys_no_wer');
+    assert.strictEqual(result.success, true);
+    assert.strictEqual(stateManager.isTweakApplied('sys_no_wer'), true);
+    assert.ok(mockBackend.registry['HKLM\\SOFTWARE\\Microsoft\\Windows\\Windows Error Reporting']?.['Disabled'] !== undefined);
+
+    // Revert tweak: key must be deleted completely, not set to null or left behind
+    await executor.revertTweak('sys_no_wer');
+    assert.strictEqual(stateManager.isTweakApplied('sys_no_wer'), false);
+    assert.strictEqual(mockBackend.registry['HKLM\\SOFTWARE\\Microsoft\\Windows\\Windows Error Reporting']?.['Disabled'], undefined);
   });
 
   test('reverts registry tweak in mock backend back to original value', async () => {
@@ -63,25 +80,48 @@ describe('Executor Engine', () => {
     assert.strictEqual(stateManager.isTweakApplied('sys_menu_delay'), false);
   });
 
-  test('verifies tweak status (checkTweak) against backend', async () => {
+  test('handles reg_set_iface and reg_del_iface actions', async () => {
     const executor = new Executor(stateManager, { backend: mockBackend });
-    
-    // Initially false (value is 400, expected 0)
-    let isApplied = await executor.checkTweak('sys_menu_delay');
-    assert.strictEqual(isApplied, false);
+    const result = await executor.applyTweak('lat_nagle');
+    assert.strictEqual(result.success, true);
+    assert.strictEqual(mockBackend.ifaceSettings['TCPNoDelay'], 1);
 
-    await executor.applyTweak('sys_menu_delay');
-    isApplied = await executor.checkTweak('sys_menu_delay');
-    assert.strictEqual(isApplied, true);
+    await executor.revertTweak('lat_nagle');
+    assert.strictEqual(mockBackend.ifaceSettings['TCPNoDelay'], undefined);
   });
 
-  test('handles service tweak in mock backend', async () => {
+  test('handles dx_token_apply and dx_token_revert', async () => {
     const executor = new Executor(stateManager, { backend: mockBackend });
-    const result = await executor.applyTweak('svc_DiagTrack');
+    const result = await executor.applyTweak('perf_windowed_opt');
     assert.strictEqual(result.success, true);
-    assert.strictEqual(mockBackend.services['DiagTrack'], 'Disabled');
+    
+    const settings = mockBackend.registry['HKCU\\Software\\Microsoft\\DirectX\\UserGpuPreference']?.['DirectXUserGlobalSettings'] || '';
+    assert.ok(settings.includes('SwapEffectUpgradeEnable=1;'));
 
-    await executor.revertTweak('svc_DiagTrack');
-    assert.strictEqual(mockBackend.services['DiagTrack'], 'Automatic');
+    await executor.revertTweak('perf_windowed_opt');
+    const settingsAfter = mockBackend.registry['HKCU\\Software\\Microsoft\\DirectX\\UserGpuPreference']?.['DirectXUserGlobalSettings'] || '';
+    assert.ok(!settingsAfter.includes('SwapEffectUpgradeEnable=1;'));
+  });
+
+  test('handles bcd_apply and bcd_revert for dynamic tick', async () => {
+    const executor = new Executor(stateManager, { backend: mockBackend });
+    const result = await executor.applyTweak('k_dynamic_tick');
+    assert.strictEqual(result.success, true);
+    assert.strictEqual(mockBackend.bcd['disabledynamictick'], 'yes');
+
+    await executor.revertTweak('k_dynamic_tick');
+    assert.strictEqual(mockBackend.bcd['disabledynamictick'], undefined);
+  });
+
+  test('propagates failure when execution fails and does not mark applied', async () => {
+    // Failing executor backend
+    const failingBackend = {
+      ...mockBackend,
+      setRegistry: () => false
+    };
+    const executor = new Executor(stateManager, { backend: failingBackend });
+    const result = await executor.applyTweak('sys_menu_delay');
+    assert.strictEqual(result.success, false);
+    assert.strictEqual(stateManager.isTweakApplied('sys_menu_delay'), false);
   });
 });

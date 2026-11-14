@@ -1,4 +1,4 @@
-import { execSync, spawnSync } from 'node:child_process';
+import { spawnSync } from 'node:child_process';
 import { getTweakById, getCatalog } from './state.js';
 
 class WindowsBackend {
@@ -31,9 +31,54 @@ class WindowsBackend {
         if (-not (Test-Path -LiteralPath $path)) {
           New-Item -Path $path -Force | Out-Null
         }
-        New-ItemProperty -LiteralPath $path -Name '${name}' -Value '${val}' -PropertyType '${regType}' -Force | Out-Null
+        New-ItemProperty -LiteralPath $path -Name '${name}' -Value '${val}' -PropertyType '${regType}' -Force -ErrorAction Stop | Out-Null
       `;
       const res = spawnSync('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', script], { encoding: 'utf8' });
+      return res.status === 0;
+    } catch {
+      return false;
+    }
+  }
+
+  deleteRegistry(hive, pathStr, name) {
+    try {
+      const psPath = `${hive}:\\${pathStr}`;
+      const script = `
+        $path = '${psPath}'
+        if (Test-Path -LiteralPath $path) {
+          Remove-ItemProperty -LiteralPath $path -Name '${name}' -Force -ErrorAction SilentlyContinue | Out-Null
+        }
+      `;
+      const res = spawnSync('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', script], { encoding: 'utf8' });
+      return res.status === 0;
+    } catch {
+      return false;
+    }
+  }
+
+  setRegistryInterfaces(name, type, value) {
+    try {
+      let regType = type === 'SZ' ? 'String' : 'DWord';
+      const script = `
+        Get-ChildItem 'HKLM:\\SYSTEM\\CurrentControlSet\\Services\\Tcpip\\Parameters\\Interfaces' -ErrorAction SilentlyContinue | ForEach-Object {
+          New-ItemProperty -LiteralPath $_.PSPath -Name '${name}' -Value '${value}' -PropertyType '${regType}' -Force -ErrorAction SilentlyContinue | Out-Null
+        }
+      `;
+      const res = spawnSync('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', script]);
+      return res.status === 0;
+    } catch {
+      return false;
+    }
+  }
+
+  deleteRegistryInterfaces(name) {
+    try {
+      const script = `
+        Get-ChildItem 'HKLM:\\SYSTEM\\CurrentControlSet\\Services\\Tcpip\\Parameters\\Interfaces' -ErrorAction SilentlyContinue | ForEach-Object {
+          Remove-ItemProperty -LiteralPath $_.PSPath -Name '${name}' -Force -ErrorAction SilentlyContinue | Out-Null
+        }
+      `;
+      const res = spawnSync('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', script]);
       return res.status === 0;
     } catch {
       return false;
@@ -56,10 +101,52 @@ class WindowsBackend {
       let st = startup;
       if (st.toLowerCase() === 'disabled') st = 'Disabled';
       else if (st.toLowerCase() === 'manual') st = 'Manual';
-      else if (st.toLowerCase() === 'auto') st = 'Automatic';
+      else if (st.toLowerCase() === 'auto' || st.toLowerCase() === 'automatic') st = 'Automatic';
 
       const cmd = `Set-Service -Name '${name}' -StartupType '${st}' -ErrorAction Stop`;
       const res = spawnSync('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', cmd], { encoding: 'utf8' });
+      return res.status === 0;
+    } catch {
+      return false;
+    }
+  }
+
+  setBcd(key, value) {
+    try {
+      const cmd = value !== undefined ? `bcdedit /set ${key} ${value}` : `bcdedit /deletevalue ${key}`;
+      const res = spawnSync('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', cmd]);
+      return res.status === 0;
+    } catch {
+      return false;
+    }
+  }
+
+  checkBcd(key, expected) {
+    try {
+      const cmd = `(bcdedit /enum {current}) -match '${key}\\s+${expected}'`;
+      const res = spawnSync('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', cmd], { encoding: 'utf8' });
+      return res.status === 0 && res.stdout.trim() === 'True';
+    } catch {
+      return false;
+    }
+  }
+
+  setScheduledTask(taskPath, enable) {
+    try {
+      const cmd = enable
+        ? `Enable-ScheduledTask -TaskName '${taskPath}' -ErrorAction SilentlyContinue`
+        : `Disable-ScheduledTask -TaskName '${taskPath}' -ErrorAction SilentlyContinue`;
+      const res = spawnSync('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', cmd]);
+      return res.status === 0;
+    } catch {
+      return false;
+    }
+  }
+
+  setAcSetting(subgroup, setting, value) {
+    try {
+      const cmd = `powercfg /setacvalueindex SCHEME_CURRENT ${subgroup} ${setting} ${value}; powercfg /setactive SCHEME_CURRENT`;
+      const res = spawnSync('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', cmd]);
       return res.status === 0;
     } catch {
       return false;
@@ -96,6 +183,10 @@ export class Executor {
   }
 
   async writeRegistry(hive, pathStr, name, type, value) {
+    if (this.isMock && this.backend.setRegistry) {
+      const res = this.backend.setRegistry(hive, pathStr, name, type, value);
+      if (res === false) return false;
+    }
     if (this.isMock) {
       const full = this._getKeyPath(hive, pathStr);
       if (!this.backend.registry[full]) this.backend.registry[full] = {};
@@ -103,6 +194,17 @@ export class Executor {
       return true;
     }
     return this.backend.setRegistry(hive, pathStr, name, type, value);
+  }
+
+  async deleteRegistry(hive, pathStr, name) {
+    if (this.isMock) {
+      const full = this._getKeyPath(hive, pathStr);
+      if (this.backend.registry[full]) {
+        delete this.backend.registry[full][name];
+      }
+      return true;
+    }
+    return this.backend.deleteRegistry(hive, pathStr, name);
   }
 
   async readService(name) {
@@ -122,62 +224,231 @@ export class Executor {
 
   async executeAction(action) {
     const k = action.k;
+
     if (k === 'reg_set') {
       return this.writeRegistry(action.hive, action.path, action.name, action.type, action.value);
-    } else if (k === 'svc') {
+    }
+
+    if (k === 'reg_del') {
+      return this.deleteRegistry(action.hive, action.path, action.name);
+    }
+
+    if (k === 'saved_dword_apply') {
+      return this.writeRegistry(action.hive, action.path, action.name, 'DWORD', action.value);
+    }
+
+    if (k === 'saved_dword_revert') {
+      if (action.value === null || action.value === undefined) {
+        return this.deleteRegistry(action.hive, action.path, action.name);
+      }
+      return this.writeRegistry(action.hive, action.path, action.name, 'DWORD', action.value);
+    }
+
+    if (k === 'reg_set_iface') {
+      if (this.isMock) {
+        if (!this.backend.ifaceSettings) this.backend.ifaceSettings = {};
+        this.backend.ifaceSettings[action.name] = action.value;
+        return true;
+      }
+      return this.backend.setRegistryInterfaces(action.name, action.type, action.value);
+    }
+
+    if (k === 'reg_del_iface') {
+      if (this.isMock) {
+        if (this.backend.ifaceSettings) delete this.backend.ifaceSettings[action.name];
+        return true;
+      }
+      return this.backend.deleteRegistryInterfaces(action.name);
+    }
+
+    if (k === 'dx_token_apply' || k === 'dx_token_revert') {
+      const hive = 'HKCU';
+      const pathStr = 'Software\\Microsoft\\DirectX\\UserGpuPreference';
+      const name = 'DirectXUserGlobalSettings';
+      const cur = (await this.readRegistry(hive, pathStr, name)) || '';
+      let updated = cur;
+
+      if (k === 'dx_token_apply') {
+        const regex = new RegExp(`${action.key}=[^;]+;?`, 'g');
+        updated = updated.replace(regex, '');
+        if (!updated.endsWith(';') && updated.length > 0) updated += ';';
+        updated += action.token;
+      } else {
+        const regex = new RegExp(`${action.key}=[^;]+;?`, 'g');
+        updated = updated.replace(regex, '');
+      }
+
+      return this.writeRegistry(hive, pathStr, name, 'SZ', updated);
+    }
+
+    if (k === 'svc' || k === 'svc_saved_apply') {
       const mode = (action.mode || action.state || '').toLowerCase();
       let st = 'Manual';
       if (mode === 'disabled' || mode === 'disable') st = 'Disabled';
       else if (mode === 'auto' || mode === 'automatic') st = 'Automatic';
       else if (mode === 'manual') st = 'Manual';
       return this.writeService(action.name, st);
-    } else if (k === 'run') {
+    }
+
+    if (k === 'svc_saved_revert') {
+      const st = action.state || 'Automatic';
+      return this.writeService(action.name, st);
+    }
+
+    if (k === 'bcd_apply') {
+      if (this.isMock) {
+        if (!this.backend.bcd) this.backend.bcd = {};
+        this.backend.bcd[action.key] = action.value;
+        return true;
+      }
+      return this.backend.setBcd(action.key, action.value);
+    }
+
+    if (k === 'bcd_revert') {
+      if (this.isMock) {
+        if (this.backend.bcd) delete this.backend.bcd[action.key];
+        return true;
+      }
+      return this.backend.setBcd(action.key);
+    }
+
+    if (k === 'task_disable' || k === 'task_enable') {
+      if (this.isMock) {
+        if (!this.backend.tasks) this.backend.tasks = {};
+        this.backend.tasks[action.task] = (k === 'task_enable');
+        return true;
+      }
+      return this.backend.setScheduledTask(action.task, k === 'task_enable');
+    }
+
+    if (k === 'ac_setting_apply') {
+      if (this.isMock) {
+        if (!this.backend.acSettings) this.backend.acSettings = {};
+        this.backend.acSettings[`${action.subgroup}_${action.setting}`] = action.value;
+        return true;
+      }
+      return this.backend.setAcSetting(action.subgroup, action.setting, action.value);
+    }
+
+    if (k === 'ac_setting_revert') {
+      if (this.isMock) {
+        if (this.backend.acSettings) delete this.backend.acSettings[`${action.subgroup}_${action.setting}`];
+        return true;
+      }
+      if (action.value !== null && action.value !== undefined) {
+        return this.backend.setAcSetting(action.subgroup, action.setting, action.value);
+      }
+      return true;
+    }
+
+    if (k === 'run') {
       if (this.isMock) {
         this.backend.executedCommands.push(action.cmd);
         return true;
       }
       return this.backend.runCommand(action.cmd).success;
-    } else if (k === 'group') {
-      for (const sub of (action.actions || [])) {
-        await this.executeAction(sub);
+    }
+
+    if (k === 'group') {
+      const list = action.ops || action.actions || [];
+      for (const sub of list) {
+        const ok = await this.executeAction(sub);
+        if (!ok) return false;
       }
       return true;
     }
+
     return true;
+  }
+
+  _flattenActions(actions = []) {
+    const flattened = [];
+    for (const act of actions) {
+      if (act.k === 'group') {
+        const sub = act.ops || act.actions || [];
+        flattened.push(...this._flattenActions(sub));
+      } else {
+        flattened.push(act);
+      }
+    }
+    return flattened;
+  }
+
+  async _capturePriorState(action) {
+    const k = action.k;
+    if (k === 'reg_set' || k === 'saved_dword_apply') {
+      const curVal = await this.readRegistry(action.hive, action.path, action.name);
+      return {
+        type: 'registry',
+        hive: action.hive,
+        path: action.path,
+        name: action.name,
+        regType: action.type || 'DWORD',
+        exists: curVal !== null,
+        value: curVal
+      };
+    }
+
+    if (k === 'svc' || k === 'svc_saved_apply') {
+      const curSvc = await this.readService(action.name);
+      return {
+        type: 'service',
+        name: action.name,
+        exists: curSvc !== null,
+        startup: curSvc || 'Automatic'
+      };
+    }
+
+    if (k === 'bcd_apply') {
+      return {
+        type: 'bcd',
+        key: action.key,
+        exists: false // BCD optional flags were not present by default
+      };
+    }
+
+    if (k === 'reg_set_iface') {
+      return {
+        type: 'reg_iface',
+        name: action.name
+      };
+    }
+
+    if (k === 'dx_token_apply') {
+      const cur = (await this.readRegistry('HKCU', 'Software\\Microsoft\\DirectX\\UserGpuPreference', 'DirectXUserGlobalSettings')) || '';
+      return {
+        type: 'dx_token',
+        token: action.token,
+        key: action.key,
+        prevVal: cur
+      };
+    }
+
+    return null;
   }
 
   async applyTweak(tweakId) {
     const tweak = getTweakById(tweakId);
     if (!tweak) throw new Error(`Tweak ${tweakId} not found in catalog`);
 
-    // Capture original state before applying
-    let original = null;
-    const firstApply = tweak.apply?.[0];
-    if (firstApply?.k === 'reg_set') {
-      const curVal = await this.readRegistry(firstApply.hive, firstApply.path, firstApply.name);
-      original = {
-        k: 'reg_set',
-        hive: firstApply.hive,
-        path: firstApply.path,
-        name: firstApply.name,
-        type: firstApply.type,
-        value: curVal
-      };
-    } else if (firstApply?.k === 'svc') {
-      const curSvc = await this.readService(firstApply.name);
-      original = {
-        k: 'svc',
-        name: firstApply.name,
-        state: curSvc || 'Automatic'
-      };
+    const allApplyActions = this._flattenActions(tweak.apply || []);
+    const priorStates = [];
+
+    // Capture prior states for every sub-action
+    for (const act of allApplyActions) {
+      const prior = await this._capturePriorState(act);
+      if (prior) priorStates.push(prior);
     }
 
-    // Apply actions
-    for (const act of (tweak.apply || [])) {
-      await this.executeAction(act);
+    // Execute every action and ensure success
+    for (const act of allApplyActions) {
+      const success = await this.executeAction(act);
+      if (!success) {
+        return { success: false, error: `Failed to execute action ${act.k}` };
+      }
     }
 
-    this.stateManager.recordTweakApplied(tweakId, { status: 'ok', restart: tweak.restart || '' }, original);
+    this.stateManager.recordTweakApplied(tweakId, { status: 'ok', restart: tweak.restart || '' }, priorStates);
     return { success: true, tweakId, restart: tweak.restart };
   }
 
@@ -185,17 +456,32 @@ export class Executor {
     const tweak = getTweakById(tweakId);
     if (!tweak) throw new Error(`Tweak ${tweakId} not found in catalog`);
 
-    // Prefer recorded original state if present
+    // Prior states backed up during apply
     const original = this.stateManager.getOriginal(tweakId);
-    if (original && original.value !== null) {
-      if (original.k === 'reg_set') {
-        await this.writeRegistry(original.hive, original.path, original.name, original.type, original.value);
-      } else if (original.k === 'svc') {
-        await this.writeService(original.name, original.state);
+
+    if (Array.isArray(original) && original.length > 0) {
+      for (const prior of original) {
+        if (prior.type === 'registry') {
+          if (prior.exists && prior.value !== null) {
+            await this.writeRegistry(prior.hive, prior.path, prior.name, prior.regType, prior.value);
+          } else {
+            // Delete newly created key that did not exist before!
+            await this.deleteRegistry(prior.hive, prior.path, prior.name);
+          }
+        } else if (prior.type === 'service') {
+          await this.writeService(prior.name, prior.startup);
+        } else if (prior.type === 'bcd') {
+          await this.executeAction({ k: 'bcd_revert', key: prior.key });
+        } else if (prior.type === 'reg_iface') {
+          await this.executeAction({ k: 'reg_del_iface', name: prior.name });
+        } else if (prior.type === 'dx_token') {
+          await this.writeRegistry('HKCU', 'Software\\Microsoft\\DirectX\\UserGpuPreference', 'DirectXUserGlobalSettings', 'SZ', prior.prevVal);
+        }
       }
     } else {
-      // Revert from catalog definition
-      for (const act of (tweak.revert || [])) {
+      // Revert from catalog revert actions
+      const allRevertActions = this._flattenActions(tweak.revert || []);
+      for (const act of allRevertActions) {
         await this.executeAction(act);
       }
     }
@@ -214,6 +500,14 @@ export class Executor {
         if (String(val) !== String(chk.value)) return false;
       } else if (chk.k === 'const') {
         return Boolean(chk.value);
+      } else if (chk.k === 'bcd_check') {
+        if (this.isMock) {
+          return this.backend.bcd?.[chk.key] === chk.value;
+        }
+        return this.backend.checkBcd(chk.key, chk.value);
+      } else if (chk.k === 'dx_token_check') {
+        const cur = (await this.readRegistry('HKCU', 'Software\\Microsoft\\DirectX\\UserGpuPreference', 'DirectXUserGlobalSettings')) || '';
+        if (!cur.includes(chk.token)) return false;
       }
     }
     return true;

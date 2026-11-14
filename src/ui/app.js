@@ -161,7 +161,8 @@ async function loadCatalog() {
   allTweaks = data.catalog || [];
 
   // Populate category pills
-  const categories = ['all', 'sistema', 'rendimiento', 'cpu', 'latencia', 'servicios', 'privacidad', 'registro', 'personalizacion', 'seguridad'];
+  const uniqueCats = Array.from(new Set(allTweaks.map(t => t.sec))).filter(Boolean);
+  const categories = ['all', ...uniqueCats];
   const pillsBox = document.getElementById('category-pills');
   pillsBox.innerHTML = '';
 

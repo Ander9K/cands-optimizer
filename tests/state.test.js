@@ -18,9 +18,9 @@ describe('Catalog & State Engine', () => {
     fs.rmSync(tempDir, { recursive: true, force: true });
   });
 
-  test('getCatalog returns all 195 tweaks across the 9 primary categories', () => {
+  test('getCatalog returns all 229 tweaks across all categories', () => {
     const catalog = getCatalog();
-    assert.strictEqual(catalog.length, 195, 'Expected 195 tweaks in the catalog');
+    assert.strictEqual(catalog.length, 229, 'Expected 229 tweaks in the catalog');
     
     const categories = new Set(catalog.map(t => t.sec));
     const expectedCategories = ['sistema', 'rendimiento', 'cpu', 'latencia', 'servicios', 'privacidad', 'registro', 'personalizacion', 'seguridad'];

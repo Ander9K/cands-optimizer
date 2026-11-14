@@ -8,6 +8,14 @@ echo      Suite Autonoma de Optimizacion y Rendimiento
 echo ========================================================
 echo.
 
+:: Comprobar permisos de Administrador
+net session >nul 2>&1
+if %errorLevel% neq 0 (
+    echo [INFO] Solicitando permisos de Administrador para aplicar optimizaciones de Windows...
+    powershell -NoProfile -ExecutionPolicy Bypass -Command "Start-Process cmd.exe -ArgumentList '/c \"\"%~f0\"\"' -Verb RunAs"
+    exit /b
+)
+
 where node >nul 2>nul
 if %ERRORLEVEL% equ 0 (
     node src/server.js

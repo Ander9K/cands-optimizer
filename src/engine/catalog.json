@@ -8483,5 +8483,1328 @@
         "value": 0
       }
     ]
+  },
+  {
+    "id": "in_mouse_queue",
+    "sec": "input",
+    "profile": "high",
+    "title": "Cola del ratón más corta (32)",
+    "desc": "Windows guarda hasta 100 eventos del ratón antes de entregarlos. Con 32 la cola es más corta y se vacía antes.",
+    "tip": "Efecto pequeño y difícil de medir. Si el puntero salta o se pierden clics, vuelve a desactivarlo.",
+    "breaks": [],
+    "restart": "reboot",
+    "apply": [
+      {
+        "k": "saved_dword_apply",
+        "tid": "in_mouse_queue",
+        "hive": "HKLM",
+        "path": "SYSTEM\\CurrentControlSet\\Services\\mouclass\\Parameters",
+        "name": "MouseDataQueueSize",
+        "value": 32
+      }
+    ],
+    "revert": [
+      {
+        "k": "saved_dword_revert",
+        "tid": "in_mouse_queue",
+        "hive": "HKLM",
+        "path": "SYSTEM\\CurrentControlSet\\Services\\mouclass\\Parameters",
+        "name": "MouseDataQueueSize"
+      }
+    ],
+    "check": [
+      {
+        "k": "reg_eq",
+        "hive": "HKLM",
+        "path": "SYSTEM\\CurrentControlSet\\Services\\mouclass\\Parameters",
+        "name": "MouseDataQueueSize",
+        "value": 32
+      }
+    ],
+    "risk": "Medio",
+    "manual": false,
+    "restore_point": false
+  },
+  {
+    "id": "in_kbd_queue",
+    "sec": "input",
+    "profile": "high",
+    "title": "Cola del teclado más corta (32)",
+    "desc": "Igual que el ratón: reduce la cola de eventos del teclado de 100 a 32.",
+    "tip": "Si al escribir muy rápido se pierden teclas, desactívalo.",
+    "breaks": [],
+    "restart": "reboot",
+    "apply": [
+      {
+        "k": "saved_dword_apply",
+        "tid": "in_kbd_queue",
+        "hive": "HKLM",
+        "path": "SYSTEM\\CurrentControlSet\\Services\\kbdclass\\Parameters",
+        "name": "KeyboardDataQueueSize",
+        "value": 32
+      }
+    ],
+    "revert": [
+      {
+        "k": "saved_dword_revert",
+        "tid": "in_kbd_queue",
+        "hive": "HKLM",
+        "path": "SYSTEM\\CurrentControlSet\\Services\\kbdclass\\Parameters",
+        "name": "KeyboardDataQueueSize"
+      }
+    ],
+    "check": [
+      {
+        "k": "reg_eq",
+        "hive": "HKLM",
+        "path": "SYSTEM\\CurrentControlSet\\Services\\kbdclass\\Parameters",
+        "name": "KeyboardDataQueueSize",
+        "value": 32
+      }
+    ],
+    "risk": "Medio",
+    "manual": false,
+    "restore_point": false
+  },
+  {
+    "id": "in_csrss_priority",
+    "sec": "input",
+    "profile": "high",
+    "title": "Prioridad alta para la entrada de Windows (csrss)",
+    "desc": "csrss.exe procesa el ratón y el teclado. Con prioridad de CPU alta y E/S alta atiende la entrada antes que otros programas.",
+    "tip": "",
+    "breaks": [],
+    "restart": "reboot",
+    "apply": [
+      {
+        "k": "reg_set",
+        "hive": "HKLM",
+        "path": "SOFTWARE\\Microsoft\\Windows NT\\CurrentVersion\\Image File Execution Options\\csrss.exe\\PerfOptions",
+        "name": "CpuPriorityClass",
+        "type": "DWORD",
+        "value": 4
+      },
+      {
+        "k": "reg_set",
+        "hive": "HKLM",
+        "path": "SOFTWARE\\Microsoft\\Windows NT\\CurrentVersion\\Image File Execution Options\\csrss.exe\\PerfOptions",
+        "name": "IoPriority",
+        "type": "DWORD",
+        "value": 3
+      }
+    ],
+    "revert": [
+      {
+        "k": "reg_del",
+        "hive": "HKLM",
+        "path": "SOFTWARE\\Microsoft\\Windows NT\\CurrentVersion\\Image File Execution Options\\csrss.exe\\PerfOptions",
+        "name": "CpuPriorityClass"
+      },
+      {
+        "k": "reg_del",
+        "hive": "HKLM",
+        "path": "SOFTWARE\\Microsoft\\Windows NT\\CurrentVersion\\Image File Execution Options\\csrss.exe\\PerfOptions",
+        "name": "IoPriority"
+      }
+    ],
+    "check": [
+      {
+        "k": "reg_eq",
+        "hive": "HKLM",
+        "path": "SOFTWARE\\Microsoft\\Windows NT\\CurrentVersion\\Image File Execution Options\\csrss.exe\\PerfOptions",
+        "name": "CpuPriorityClass",
+        "value": 4
+      }
+    ],
+    "risk": "Medio",
+    "manual": false,
+    "restore_point": false
+  },
+  {
+    "id": "in_fse_dvr_policy",
+    "sec": "input",
+    "profile": "medium",
+    "title": "Captura de juegos de Windows sin vigilar ventanas",
+    "desc": "Impide que Game DVR intercepte la ventana del juego (política de Windows), lo que añade un fotograma de retraso en algunos juegos.",
+    "tip": "",
+    "breaks": [
+      "Grabar clips con Win+Alt+R"
+    ],
+    "restart": "session",
+    "apply": [
+      {
+        "k": "reg_set",
+        "hive": "HKLM",
+        "path": "SOFTWARE\\Policies\\Microsoft\\Windows\\GameDVR",
+        "name": "AllowGameDVR",
+        "type": "DWORD",
+        "value": 0
+      }
+    ],
+    "revert": [
+      {
+        "k": "reg_del",
+        "hive": "HKLM",
+        "path": "SOFTWARE\\Policies\\Microsoft\\Windows\\GameDVR",
+        "name": "AllowGameDVR"
+      }
+    ],
+    "check": [
+      {
+        "k": "reg_eq",
+        "hive": "HKLM",
+        "path": "SOFTWARE\\Policies\\Microsoft\\Windows\\GameDVR",
+        "name": "AllowGameDVR",
+        "value": 0
+      }
+    ],
+    "risk": "Bajo",
+    "manual": false,
+    "restore_point": false
+  },
+  {
+    "id": "k_dynamic_tick",
+    "sec": "kernel",
+    "profile": "high",
+    "title": "Sin «tick dinámico» del kernel",
+    "desc": "Windows deja de saltarse interrupciones del temporizador para ahorrar energía. El reloj del sistema late siempre igual: menos variación en juegos.",
+    "tip": "En portátiles con batería gasta un poco más. Se mide con «Precisión del temporizador» en Latencia.",
+    "breaks": [],
+    "restart": "reboot",
+    "apply": [
+      {
+        "k": "bcd_apply",
+        "tid": "k_dynamic_tick",
+        "key": "disabledynamictick",
+        "value": "yes"
+      }
+    ],
+    "revert": [
+      {
+        "k": "bcd_revert",
+        "tid": "k_dynamic_tick",
+        "key": "disabledynamictick"
+      }
+    ],
+    "check": [
+      {
+        "k": "bcd_check",
+        "key": "disabledynamictick",
+        "value": "yes"
+      }
+    ],
+    "risk": "Medio",
+    "manual": false,
+    "restore_point": false
+  },
+  {
+    "id": "k_platform_clock_off",
+    "sec": "kernel",
+    "profile": "medium",
+    "title": "No forzar HPET como reloj",
+    "desc": "Algunas guías antiguas activan «useplatformclock», que obliga a usar el reloj HPET (más lento de leer). Esto lo deja en el TSC moderno, como viene Windows.",
+    "tip": "",
+    "breaks": [],
+    "restart": "reboot",
+    "apply": [
+      {
+        "k": "bcd_apply",
+        "tid": "k_platform_clock_off",
+        "key": "useplatformclock",
+        "value": "no"
+      }
+    ],
+    "revert": [
+      {
+        "k": "bcd_revert",
+        "tid": "k_platform_clock_off",
+        "key": "useplatformclock"
+      }
+    ],
+    "check": [
+      {
+        "k": "bcd_check",
+        "key": "useplatformclock",
+        "value": "no"
+      }
+    ],
+    "risk": "Bajo",
+    "manual": false,
+    "restore_point": false
+  },
+  {
+    "id": "k_tsc_sync",
+    "sec": "kernel",
+    "profile": "high",
+    "title": "Sincronización del TSC mejorada",
+    "desc": "Pide al kernel la política de sincronización «enhanced» del contador de tiempo del procesador (TSC) entre núcleos.",
+    "tip": "Opción de las guías competitivas; el efecto depende del procesador. Mídelo antes y después.",
+    "breaks": [],
+    "restart": "reboot",
+    "apply": [
+      {
+        "k": "bcd_apply",
+        "tid": "k_tsc_sync",
+        "key": "tscsyncpolicy",
+        "value": "enhanced"
+      }
+    ],
+    "revert": [
+      {
+        "k": "bcd_revert",
+        "tid": "k_tsc_sync",
+        "key": "tscsyncpolicy"
+      }
+    ],
+    "check": [
+      {
+        "k": "bcd_check",
+        "key": "tscsyncpolicy",
+        "value": "enhanced"
+      }
+    ],
+    "risk": "Medio",
+    "manual": false,
+    "restore_point": false
+  },
+  {
+    "id": "k_platform_tick",
+    "sec": "kernel",
+    "profile": "max",
+    "title": "Tick del temporizador por hardware",
+    "desc": "Usa el temporizador de la plataforma para el tick del sistema en lugar del sintetizado. Algunas personas notan menos variación; en otros equipos no cambia nada.",
+    "tip": "Si notas el sistema más lento, desactívalo y reinicia.",
+    "breaks": [],
+    "restart": "reboot",
+    "apply": [
+      {
+        "k": "bcd_apply",
+        "tid": "k_platform_tick",
+        "key": "useplatformtick",
+        "value": "yes"
+      }
+    ],
+    "revert": [
+      {
+        "k": "bcd_revert",
+        "tid": "k_platform_tick",
+        "key": "useplatformtick"
+      }
+    ],
+    "check": [
+      {
+        "k": "bcd_check",
+        "key": "useplatformtick",
+        "value": "yes"
+      }
+    ],
+    "risk": "Medio",
+    "manual": false,
+    "restore_point": false
+  },
+  {
+    "id": "k_serialize_timer",
+    "sec": "kernel",
+    "profile": "max",
+    "title": "Temporizadores en un solo núcleo",
+    "desc": "Hace que los temporizadores del kernel venzan en el procesador 0 en vez de repartirse, para que los núcleos del juego tengan menos interrupciones.",
+    "tip": "Ajuste de nicho de las guías de latencia. Valóralo con la prueba de microtirones.",
+    "breaks": [],
+    "restart": "reboot",
+    "apply": [
+      {
+        "k": "saved_dword_apply",
+        "tid": "k_serialize_timer",
+        "hive": "HKLM",
+        "path": "SYSTEM\\CurrentControlSet\\Control\\Session Manager\\kernel",
+        "name": "SerializeTimerExpiration",
+        "value": 1
+      }
+    ],
+    "revert": [
+      {
+        "k": "saved_dword_revert",
+        "tid": "k_serialize_timer",
+        "hive": "HKLM",
+        "path": "SYSTEM\\CurrentControlSet\\Control\\Session Manager\\kernel",
+        "name": "SerializeTimerExpiration"
+      }
+    ],
+    "check": [
+      {
+        "k": "reg_eq",
+        "hive": "HKLM",
+        "path": "SYSTEM\\CurrentControlSet\\Control\\Session Manager\\kernel",
+        "name": "SerializeTimerExpiration",
+        "value": 1
+      }
+    ],
+    "risk": "Medio",
+    "manual": false,
+    "restore_point": false
+  },
+  {
+    "id": "k_interrupt_steering",
+    "sec": "kernel",
+    "profile": "max",
+    "title": "Sin redirección automática de interrupciones",
+    "desc": "Windows mueve interrupciones entre núcleos para ahorrar energía. Desactivarlo deja cada interrupción en su núcleo, útil junto con la afinidad IRQ.",
+    "tip": "Úsalo solo si configuras afinidad de interrupciones en Latencia > MSI/IRQ.",
+    "breaks": [],
+    "restart": "reboot",
+    "apply": [
+      {
+        "k": "saved_dword_apply",
+        "tid": "k_interrupt_steering",
+        "hive": "HKLM",
+        "path": "SYSTEM\\CurrentControlSet\\Control\\Session Manager\\kernel",
+        "name": "InterruptSteeringDisabled",
+        "value": 1
+      }
+    ],
+    "revert": [
+      {
+        "k": "saved_dword_revert",
+        "tid": "k_interrupt_steering",
+        "hive": "HKLM",
+        "path": "SYSTEM\\CurrentControlSet\\Control\\Session Manager\\kernel",
+        "name": "InterruptSteeringDisabled"
+      }
+    ],
+    "check": [
+      {
+        "k": "reg_eq",
+        "hive": "HKLM",
+        "path": "SYSTEM\\CurrentControlSet\\Control\\Session Manager\\kernel",
+        "name": "InterruptSteeringDisabled",
+        "value": 1
+      }
+    ],
+    "risk": "Medio",
+    "manual": false,
+    "restore_point": false
+  },
+  {
+    "id": "k_power_throttle_off",
+    "sec": "kernel",
+    "profile": "medium",
+    "title": "Sin limitación de energía de procesos (EcoQoS global)",
+    "desc": "Windows reduce la frecuencia de los programas en segundo plano. Desactivarlo evita que un juego o su launcher queden limitados al perder el foco.",
+    "tip": "En portátiles con batería consume más.",
+    "breaks": [],
+    "restart": "reboot",
+    "apply": [
+      {
+        "k": "saved_dword_apply",
+        "tid": "k_power_throttle_off",
+        "hive": "HKLM",
+        "path": "SYSTEM\\CurrentControlSet\\Control\\Power\\PowerThrottling",
+        "name": "PowerThrottlingOff",
+        "value": 1
+      }
+    ],
+    "revert": [
+      {
+        "k": "saved_dword_revert",
+        "tid": "k_power_throttle_off",
+        "hive": "HKLM",
+        "path": "SYSTEM\\CurrentControlSet\\Control\\Power\\PowerThrottling",
+        "name": "PowerThrottlingOff"
+      }
+    ],
+    "check": [
+      {
+        "k": "reg_eq",
+        "hive": "HKLM",
+        "path": "SYSTEM\\CurrentControlSet\\Control\\Power\\PowerThrottling",
+        "name": "PowerThrottlingOff",
+        "value": 1
+      }
+    ],
+    "risk": "Bajo",
+    "manual": false,
+    "restore_point": false
+  },
+  {
+    "id": "st_nvme_native",
+    "sec": "almacenamiento",
+    "profile": "max",
+    "title": "Controlador NVMe nativo de Windows (experimental)",
+    "desc": "Activa la nueva pila NVMe nativa de Windows 11 24H2/25H2 y Server 2025 (sin traducción SCSI). Microsoft mide hasta un 80 % más de operaciones por segundo en servidores; en juegos el cambio es pequeño.",
+    "tip": "Solo Windows 11 24H2 o posterior. Algunas herramientas de fabricantes de SSD dejan de reconocer el disco. Crea punto de restauración.",
+    "breaks": [
+      "Herramientas del fabricante del SSD (Samsung Magician, etc.)",
+      "Algunos programas de copia de seguridad"
+    ],
+    "restart": "reboot",
+    "apply": [
+      {
+        "k": "saved_dword_apply",
+        "tid": "st_nvme_native",
+        "hive": "HKLM",
+        "path": "SYSTEM\\CurrentControlSet\\Policies\\Microsoft\\FeatureManagement\\Overrides",
+        "name": "1853569164",
+        "value": 1
+      },
+      {
+        "k": "saved_dword_apply",
+        "tid": "st_nvme_native_b",
+        "hive": "HKLM",
+        "path": "SYSTEM\\CurrentControlSet\\Policies\\Microsoft\\FeatureManagement\\Overrides",
+        "name": "735209102",
+        "value": 1
+      },
+      {
+        "k": "saved_dword_apply",
+        "tid": "st_nvme_native_c",
+        "hive": "HKLM",
+        "path": "SYSTEM\\CurrentControlSet\\Policies\\Microsoft\\FeatureManagement\\Overrides",
+        "name": "156965516",
+        "value": 1
+      }
+    ],
+    "revert": [
+      {
+        "k": "saved_dword_revert",
+        "tid": "st_nvme_native",
+        "hive": "HKLM",
+        "path": "SYSTEM\\CurrentControlSet\\Policies\\Microsoft\\FeatureManagement\\Overrides",
+        "name": "1853569164"
+      },
+      {
+        "k": "saved_dword_revert",
+        "tid": "st_nvme_native_b",
+        "hive": "HKLM",
+        "path": "SYSTEM\\CurrentControlSet\\Policies\\Microsoft\\FeatureManagement\\Overrides",
+        "name": "735209102"
+      },
+      {
+        "k": "saved_dword_revert",
+        "tid": "st_nvme_native_c",
+        "hive": "HKLM",
+        "path": "SYSTEM\\CurrentControlSet\\Policies\\Microsoft\\FeatureManagement\\Overrides",
+        "name": "156965516"
+      }
+    ],
+    "check": [
+      {
+        "k": "reg_eq",
+        "hive": "HKLM",
+        "path": "SYSTEM\\CurrentControlSet\\Policies\\Microsoft\\FeatureManagement\\Overrides",
+        "name": "1853569164",
+        "value": 1
+      }
+    ],
+    "risk": "Riesgoso",
+    "manual": true,
+    "restore_point": true
+  },
+  {
+    "id": "st_8dot3_off",
+    "sec": "almacenamiento",
+    "profile": "medium",
+    "title": "Sin nombres cortos 8.3 en NTFS",
+    "desc": "Windows crea un segundo nombre corto (ARCHIV~1.TXT) por cada archivo nuevo. Desactivarlo acelera carpetas con muchos archivos.",
+    "tip": "Solo afecta a archivos nuevos. Programas de 16 bits muy antiguos podrían necesitarlos.",
+    "breaks": [],
+    "restart": "",
+    "apply": [
+      {
+        "k": "run",
+        "cmd": "fsutil behavior set disable8dot3 1"
+      }
+    ],
+    "revert": [
+      {
+        "k": "run",
+        "cmd": "fsutil behavior set disable8dot3 2"
+      }
+    ],
+    "check": [
+      {
+        "k": "reg_eq",
+        "hive": "HKLM",
+        "path": "SYSTEM\\CurrentControlSet\\Control\\FileSystem",
+        "name": "NtfsDisable8dot3NameCreation",
+        "value": 1
+      }
+    ],
+    "risk": "Bajo",
+    "manual": false,
+    "restore_point": false
+  },
+  {
+    "id": "st_trim_on",
+    "sec": "almacenamiento",
+    "profile": "basic",
+    "title": "TRIM activado para SSD",
+    "desc": "Comprueba y activa TRIM: el SSD sabe qué bloques están libres y mantiene su velocidad con el tiempo.",
+    "tip": "TRIM viene activado por defecto; esto solo lo restablece si alguien lo apagó.",
+    "breaks": [],
+    "restart": "",
+    "apply": [
+      {
+        "k": "run",
+        "cmd": "fsutil behavior set DisableDeleteNotify 0"
+      }
+    ],
+    "revert": [
+      {
+        "k": "run",
+        "cmd": "fsutil behavior set DisableDeleteNotify 0"
+      }
+    ],
+    "check": [
+      {
+        "k": "reg_eq",
+        "hive": "HKLM",
+        "path": "SYSTEM\\CurrentControlSet\\Control\\FileSystem",
+        "name": "DisableDeleteNotification",
+        "value": 0
+      }
+    ],
+    "risk": "Bajo",
+    "manual": false,
+    "restore_point": false
+  },
+  {
+    "id": "st_no_large_cache",
+    "sec": "almacenamiento",
+    "profile": "medium",
+    "title": "Caché de archivos para programas, no para servidor",
+    "desc": "Asegura que Windows prioriza la memoria de los programas frente a la caché de archivos (modo escritorio).",
+    "tip": "",
+    "breaks": [],
+    "restart": "reboot",
+    "apply": [
+      {
+        "k": "saved_dword_apply",
+        "tid": "st_no_large_cache",
+        "hive": "HKLM",
+        "path": "SYSTEM\\CurrentControlSet\\Control\\Session Manager\\Memory Management",
+        "name": "LargeSystemCache",
+        "value": 0
+      }
+    ],
+    "revert": [
+      {
+        "k": "saved_dword_revert",
+        "tid": "st_no_large_cache",
+        "hive": "HKLM",
+        "path": "SYSTEM\\CurrentControlSet\\Control\\Session Manager\\Memory Management",
+        "name": "LargeSystemCache"
+      }
+    ],
+    "check": [
+      {
+        "k": "reg_eq",
+        "hive": "HKLM",
+        "path": "SYSTEM\\CurrentControlSet\\Control\\Session Manager\\Memory Management",
+        "name": "LargeSystemCache",
+        "value": 0
+      }
+    ],
+    "risk": "Bajo",
+    "manual": false,
+    "restore_point": false
+  },
+  {
+    "id": "task_compat_appraiser",
+    "sec": "tareas",
+    "profile": "basic",
+    "title": "Evaluador de compatibilidad",
+    "desc": "Analiza tus programas para enviar datos de compatibilidad a Microsoft. Usa mucho disco y CPU al ejecutarse.",
+    "tip": "",
+    "breaks": [],
+    "restart": "",
+    "apply": [
+      {
+        "k": "task_disable",
+        "task": "\\Microsoft\\Windows\\Application Experience\\Microsoft Compatibility Appraiser"
+      }
+    ],
+    "revert": [
+      {
+        "k": "task_enable",
+        "task": "\\Microsoft\\Windows\\Application Experience\\Microsoft Compatibility Appraiser"
+      }
+    ],
+    "check": [
+      {
+        "k": "task_disabled",
+        "task": "\\Microsoft\\Windows\\Application Experience\\Microsoft Compatibility Appraiser"
+      }
+    ],
+    "risk": "",
+    "manual": false,
+    "restore_point": false
+  },
+  {
+    "id": "task_ceip_consolidator",
+    "sec": "tareas",
+    "profile": "basic",
+    "title": "Programa de mejora de la experiencia (CEIP)",
+    "desc": "Recoge y envía datos de uso a Microsoft.",
+    "tip": "",
+    "breaks": [],
+    "restart": "",
+    "apply": [
+      {
+        "k": "task_disable",
+        "task": "\\Microsoft\\Windows\\Customer Experience Improvement Program\\Consolidator"
+      }
+    ],
+    "revert": [
+      {
+        "k": "task_enable",
+        "task": "\\Microsoft\\Windows\\Customer Experience Improvement Program\\Consolidator"
+      }
+    ],
+    "check": [
+      {
+        "k": "task_disabled",
+        "task": "\\Microsoft\\Windows\\Customer Experience Improvement Program\\Consolidator"
+      }
+    ],
+    "risk": "",
+    "manual": false,
+    "restore_point": false
+  },
+  {
+    "id": "task_ceip_usb",
+    "sec": "tareas",
+    "profile": "basic",
+    "title": "Datos de uso de USB (CEIP)",
+    "desc": "Envía estadísticas de los dispositivos USB.",
+    "tip": "",
+    "breaks": [],
+    "restart": "",
+    "apply": [
+      {
+        "k": "task_disable",
+        "task": "\\Microsoft\\Windows\\Customer Experience Improvement Program\\UsbCeip"
+      }
+    ],
+    "revert": [
+      {
+        "k": "task_enable",
+        "task": "\\Microsoft\\Windows\\Customer Experience Improvement Program\\UsbCeip"
+      }
+    ],
+    "check": [
+      {
+        "k": "task_disabled",
+        "task": "\\Microsoft\\Windows\\Customer Experience Improvement Program\\UsbCeip"
+      }
+    ],
+    "risk": "",
+    "manual": false,
+    "restore_point": false
+  },
+  {
+    "id": "task_winsat",
+    "sec": "tareas",
+    "profile": "basic",
+    "title": "Evaluación del rendimiento (WinSAT)",
+    "desc": "Ejecuta pruebas de rendimiento en segundo plano que pueden coincidir con tus partidas.",
+    "tip": "",
+    "breaks": [],
+    "restart": "",
+    "apply": [
+      {
+        "k": "task_disable",
+        "task": "\\Microsoft\\Windows\\Maintenance\\WinSAT"
+      }
+    ],
+    "revert": [
+      {
+        "k": "task_enable",
+        "task": "\\Microsoft\\Windows\\Maintenance\\WinSAT"
+      }
+    ],
+    "check": [
+      {
+        "k": "task_disabled",
+        "task": "\\Microsoft\\Windows\\Maintenance\\WinSAT"
+      }
+    ],
+    "risk": "",
+    "manual": false,
+    "restore_point": false
+  },
+  {
+    "id": "task_disk_diag",
+    "sec": "tareas",
+    "profile": "basic",
+    "title": "Recopilador de diagnóstico de disco",
+    "desc": "Envía datos de diagnóstico de los discos a Microsoft.",
+    "tip": "",
+    "breaks": [],
+    "restart": "",
+    "apply": [
+      {
+        "k": "task_disable",
+        "task": "\\Microsoft\\Windows\\DiskDiagnostic\\Microsoft-Windows-DiskDiagnosticDataCollector"
+      }
+    ],
+    "revert": [
+      {
+        "k": "task_enable",
+        "task": "\\Microsoft\\Windows\\DiskDiagnostic\\Microsoft-Windows-DiskDiagnosticDataCollector"
+      }
+    ],
+    "check": [
+      {
+        "k": "task_disabled",
+        "task": "\\Microsoft\\Windows\\DiskDiagnostic\\Microsoft-Windows-DiskDiagnosticDataCollector"
+      }
+    ],
+    "risk": "",
+    "manual": false,
+    "restore_point": false
+  },
+  {
+    "id": "task_feedback_dm",
+    "sec": "tareas",
+    "profile": "basic",
+    "title": "Encuestas de opinión de Windows",
+    "desc": "Muestra encuestas y envía las respuestas.",
+    "tip": "",
+    "breaks": [],
+    "restart": "",
+    "apply": [
+      {
+        "k": "task_disable",
+        "task": "\\Microsoft\\Windows\\Feedback\\Siuf\\DmClient"
+      }
+    ],
+    "revert": [
+      {
+        "k": "task_enable",
+        "task": "\\Microsoft\\Windows\\Feedback\\Siuf\\DmClient"
+      }
+    ],
+    "check": [
+      {
+        "k": "task_disabled",
+        "task": "\\Microsoft\\Windows\\Feedback\\Siuf\\DmClient"
+      }
+    ],
+    "risk": "",
+    "manual": false,
+    "restore_point": false
+  },
+  {
+    "id": "task_maps_update",
+    "sec": "tareas",
+    "profile": "basic",
+    "title": "Actualización de mapas sin conexión",
+    "desc": "Descarga mapas en segundo plano aunque no uses la app Mapas.",
+    "tip": "",
+    "breaks": [],
+    "restart": "",
+    "apply": [
+      {
+        "k": "task_disable",
+        "task": "\\Microsoft\\Windows\\Maps\\MapsUpdateTask"
+      }
+    ],
+    "revert": [
+      {
+        "k": "task_enable",
+        "task": "\\Microsoft\\Windows\\Maps\\MapsUpdateTask"
+      }
+    ],
+    "check": [
+      {
+        "k": "task_disabled",
+        "task": "\\Microsoft\\Windows\\Maps\\MapsUpdateTask"
+      }
+    ],
+    "risk": "",
+    "manual": false,
+    "restore_point": false
+  },
+  {
+    "id": "task_autochk_proxy",
+    "sec": "tareas",
+    "profile": "basic",
+    "title": "Datos de Autochk",
+    "desc": "Envía datos de la comprobación de disco al inicio.",
+    "tip": "",
+    "breaks": [],
+    "restart": "",
+    "apply": [
+      {
+        "k": "task_disable",
+        "task": "\\Microsoft\\Windows\\Autochk\\Proxy"
+      }
+    ],
+    "revert": [
+      {
+        "k": "task_enable",
+        "task": "\\Microsoft\\Windows\\Autochk\\Proxy"
+      }
+    ],
+    "check": [
+      {
+        "k": "task_disabled",
+        "task": "\\Microsoft\\Windows\\Autochk\\Proxy"
+      }
+    ],
+    "risk": "",
+    "manual": false,
+    "restore_point": false
+  },
+  {
+    "id": "task_family_safety",
+    "sec": "tareas",
+    "profile": "medium",
+    "title": "Monitor de Protección infantil",
+    "desc": "Solo hace falta si usas Microsoft Family Safety.",
+    "tip": "",
+    "breaks": [
+      "Microsoft Family Safety"
+    ],
+    "restart": "",
+    "apply": [
+      {
+        "k": "task_disable",
+        "task": "\\Microsoft\\Windows\\Shell\\FamilySafetyMonitor"
+      }
+    ],
+    "revert": [
+      {
+        "k": "task_enable",
+        "task": "\\Microsoft\\Windows\\Shell\\FamilySafetyMonitor"
+      }
+    ],
+    "check": [
+      {
+        "k": "task_disabled",
+        "task": "\\Microsoft\\Windows\\Shell\\FamilySafetyMonitor"
+      }
+    ],
+    "risk": "",
+    "manual": false,
+    "restore_point": false
+  },
+  {
+    "id": "svc18_nvtelemetry",
+    "sec": "servicios",
+    "profile": "basic",
+    "title": "NvTelemetryContainer",
+    "desc": "Telemetría de NVIDIA. No afecta al driver ni a los juegos.",
+    "tip": "",
+    "breaks": [],
+    "restart": "",
+    "apply": [
+      {
+        "k": "svc_saved_apply",
+        "tid": "svc18_nvtelemetry",
+        "name": "NvTelemetryContainer",
+        "mode": "disabled"
+      }
+    ],
+    "revert": [
+      {
+        "k": "svc_saved_revert",
+        "tid": "svc18_nvtelemetry",
+        "name": "NvTelemetryContainer"
+      }
+    ],
+    "check": [
+      {
+        "k": "reg_eq",
+        "hive": "HKLM",
+        "path": "SYSTEM\\CurrentControlSet\\Services\\NvTelemetryContainer",
+        "name": "Start",
+        "value": 4
+      }
+    ],
+    "risk": "Bajo",
+    "manual": false,
+    "restore_point": false
+  },
+  {
+    "id": "svc18_wer",
+    "sec": "servicios",
+    "profile": "medium",
+    "title": "WerSvc",
+    "desc": "Informe de errores de Windows: envía los cierres de programas a Microsoft.",
+    "tip": "",
+    "breaks": [
+      "Informes de errores a Microsoft"
+    ],
+    "restart": "",
+    "apply": [
+      {
+        "k": "svc_saved_apply",
+        "tid": "svc18_wer",
+        "name": "WerSvc",
+        "mode": "disabled"
+      }
+    ],
+    "revert": [
+      {
+        "k": "svc_saved_revert",
+        "tid": "svc18_wer",
+        "name": "WerSvc"
+      }
+    ],
+    "check": [
+      {
+        "k": "reg_eq",
+        "hive": "HKLM",
+        "path": "SYSTEM\\CurrentControlSet\\Services\\WerSvc",
+        "name": "Start",
+        "value": 4
+      }
+    ],
+    "risk": "Bajo",
+    "manual": false,
+    "restore_point": false
+  },
+  {
+    "id": "lat18_llmnr_off",
+    "sec": "latencia",
+    "profile": "medium",
+    "title": "Sin resolución de nombres LLMNR",
+    "desc": "Windows deja de preguntar a toda la red local por nombres que el DNS no encuentra: menos tráfico y un vector de ataque menos.",
+    "tip": "",
+    "breaks": [],
+    "restart": "",
+    "apply": [
+      {
+        "k": "reg_set",
+        "hive": "HKLM",
+        "path": "SOFTWARE\\Policies\\Microsoft\\Windows NT\\DNSClient",
+        "name": "EnableMulticast",
+        "type": "DWORD",
+        "value": 0
+      }
+    ],
+    "revert": [
+      {
+        "k": "reg_del",
+        "hive": "HKLM",
+        "path": "SOFTWARE\\Policies\\Microsoft\\Windows NT\\DNSClient",
+        "name": "EnableMulticast"
+      }
+    ],
+    "check": [
+      {
+        "k": "reg_eq",
+        "hive": "HKLM",
+        "path": "SOFTWARE\\Policies\\Microsoft\\Windows NT\\DNSClient",
+        "name": "EnableMulticast",
+        "value": 0
+      }
+    ],
+    "risk": "Bajo",
+    "manual": false,
+    "restore_point": false
+  },
+  {
+    "id": "lat18_tcp_heuristics",
+    "sec": "latencia",
+    "profile": "medium",
+    "title": "Sin heurística de escalado TCP",
+    "desc": "Impide que Windows reduzca por su cuenta la ventana de recepción TCP en conexiones que cree «lentas».",
+    "tip": "",
+    "breaks": [],
+    "restart": "",
+    "apply": [
+      {
+        "k": "run",
+        "cmd": "netsh int tcp set heuristics disabled"
+      }
+    ],
+    "revert": [
+      {
+        "k": "run",
+        "cmd": "netsh int tcp set heuristics enabled"
+      }
+    ],
+    "check": [
+      {
+        "k": "const",
+        "value": false
+      }
+    ],
+    "risk": "Bajo",
+    "manual": false,
+    "restore_point": false
+  },
+  {
+    "id": "lat18_netbios_off",
+    "sec": "latencia",
+    "profile": "max",
+    "title": "Sin NetBIOS sobre TCP/IP",
+    "desc": "Protocolo antiguo de red local. Desactivarlo quita tráfico de difusión; las redes modernas no lo necesitan.",
+    "tip": "",
+    "breaks": [
+      "Ver equipos muy antiguos (Windows XP) en la red local"
+    ],
+    "restart": "",
+    "apply": [
+      {
+        "k": "netbios",
+        "value": 2
+      }
+    ],
+    "revert": [
+      {
+        "k": "netbios",
+        "value": 0
+      }
+    ],
+    "check": [
+      {
+        "k": "const",
+        "value": false
+      }
+    ],
+    "risk": "Medio",
+    "manual": false,
+    "restore_point": false
+  },
+  {
+    "id": "risk_vbs_off",
+    "sec": "riesgo",
+    "profile": "max",
+    "title": "Desactivar VBS / integridad de memoria (HVCI)",
+    "desc": "La seguridad basada en virtualización protege el kernel con el hipervisor, pero puede restar entre un 5 y un 15 % de FPS en algunos equipos.",
+    "tip": "Reduce la protección contra malware que ataca el kernel. Algunos anti-trampas o empresas exigen tenerlo activado.",
+    "breaks": [
+      "Integridad de memoria de Seguridad de Windows",
+      "Anti-trampas que exigen HVCI",
+      "Políticas de empresa"
+    ],
+    "restart": "reboot",
+    "apply": [
+      {
+        "k": "saved_dword_apply",
+        "tid": "risk_vbs_off",
+        "hive": "HKLM",
+        "path": "SYSTEM\\CurrentControlSet\\Control\\DeviceGuard",
+        "name": "EnableVirtualizationBasedSecurity",
+        "value": 0
+      },
+      {
+        "k": "saved_dword_apply",
+        "tid": "risk_vbs_hvci",
+        "hive": "HKLM",
+        "path": "SYSTEM\\CurrentControlSet\\Control\\DeviceGuard\\Scenarios\\HypervisorEnforcedCodeIntegrity",
+        "name": "Enabled",
+        "value": 0
+      }
+    ],
+    "revert": [
+      {
+        "k": "saved_dword_revert",
+        "tid": "risk_vbs_off",
+        "hive": "HKLM",
+        "path": "SYSTEM\\CurrentControlSet\\Control\\DeviceGuard",
+        "name": "EnableVirtualizationBasedSecurity"
+      },
+      {
+        "k": "saved_dword_revert",
+        "tid": "risk_vbs_hvci",
+        "hive": "HKLM",
+        "path": "SYSTEM\\CurrentControlSet\\Control\\DeviceGuard\\Scenarios\\HypervisorEnforcedCodeIntegrity",
+        "name": "Enabled"
+      }
+    ],
+    "check": [
+      {
+        "k": "reg_eq",
+        "hive": "HKLM",
+        "path": "SYSTEM\\CurrentControlSet\\Control\\DeviceGuard",
+        "name": "EnableVirtualizationBasedSecurity",
+        "value": 0
+      }
+    ],
+    "risk": "Riesgoso",
+    "manual": true,
+    "restore_point": true
+  },
+  {
+    "id": "risk_spectre_off",
+    "sec": "riesgo",
+    "profile": "max",
+    "title": "Desactivar mitigaciones de Spectre y Meltdown",
+    "desc": "Quita las protecciones del procesador contra ataques de canal lateral. En CPU antiguas (Intel 6.ª-9.ª gen.) recupera rendimiento; en las modernas casi no cambia.",
+    "tip": "Deja el equipo expuesto a páginas web o programas maliciosos que lean memoria de otros procesos.",
+    "breaks": [],
+    "restart": "reboot",
+    "apply": [
+      {
+        "k": "saved_dword_apply",
+        "tid": "risk_spectre_off",
+        "hive": "HKLM",
+        "path": "SYSTEM\\CurrentControlSet\\Control\\Session Manager\\Memory Management",
+        "name": "FeatureSettingsOverride",
+        "value": 3
+      },
+      {
+        "k": "saved_dword_apply",
+        "tid": "risk_spectre_mask",
+        "hive": "HKLM",
+        "path": "SYSTEM\\CurrentControlSet\\Control\\Session Manager\\Memory Management",
+        "name": "FeatureSettingsOverrideMask",
+        "value": 3
+      }
+    ],
+    "revert": [
+      {
+        "k": "saved_dword_revert",
+        "tid": "risk_spectre_off",
+        "hive": "HKLM",
+        "path": "SYSTEM\\CurrentControlSet\\Control\\Session Manager\\Memory Management",
+        "name": "FeatureSettingsOverride"
+      },
+      {
+        "k": "saved_dword_revert",
+        "tid": "risk_spectre_mask",
+        "hive": "HKLM",
+        "path": "SYSTEM\\CurrentControlSet\\Control\\Session Manager\\Memory Management",
+        "name": "FeatureSettingsOverrideMask"
+      }
+    ],
+    "check": [
+      {
+        "k": "reg_eq",
+        "hive": "HKLM",
+        "path": "SYSTEM\\CurrentControlSet\\Control\\Session Manager\\Memory Management",
+        "name": "FeatureSettingsOverride",
+        "value": 3
+      }
+    ],
+    "risk": "Riesgoso",
+    "manual": true,
+    "restore_point": true
+  },
+  {
+    "id": "risk_hypervisor_off",
+    "sec": "riesgo",
+    "profile": "max",
+    "title": "No iniciar el hipervisor de Windows",
+    "desc": "Arranca Windows sin Hyper-V debajo (bcdedit hypervisorlaunchtype off). Libera recursos si no usas WSL2, máquinas virtuales ni Sandbox.",
+    "tip": "",
+    "breaks": [
+      "WSL 2",
+      "Hyper-V y Windows Sandbox",
+      "Subsistema de Android",
+      "VBS"
+    ],
+    "restart": "reboot",
+    "apply": [
+      {
+        "k": "bcd_apply",
+        "tid": "risk_hypervisor_off",
+        "key": "hypervisorlaunchtype",
+        "value": "off"
+      }
+    ],
+    "revert": [
+      {
+        "k": "bcd_revert",
+        "tid": "risk_hypervisor_off",
+        "key": "hypervisorlaunchtype"
+      }
+    ],
+    "check": [
+      {
+        "k": "bcd_check",
+        "key": "hypervisorlaunchtype",
+        "value": "off"
+      }
+    ],
+    "risk": "Riesgoso",
+    "manual": true,
+    "restore_point": true
+  },
+  {
+    "id": "lat18_fast_udp",
+    "sec": "latencia",
+    "profile": "high",
+    "title": "Envío rápido de UDP (FastSendDatagramThreshold)",
+    "desc": "Ajuste de registro NO oficial de Microsoft: envía los datagramas UDP (lo que usan casi todos los juegos online) hasta 1500 bytes sin esperar a juntarlos, lo que puede reducir el retraso de envío.",
+    "tip": "No es oficial y su efecto varía según tu tarjeta de red y su driver. Mídelo con el Modo Laboratorio o con Red y ping: si no baja tu ping/jitter, quítalo.",
+    "breaks": [],
+    "restart": "",
+    "apply": [
+      {
+        "k": "reg_set",
+        "hive": "HKLM",
+        "path": "SYSTEM\\CurrentControlSet\\Services\\AFD\\Parameters",
+        "name": "FastSendDatagramThreshold",
+        "type": "DWORD",
+        "value": 1500
+      }
+    ],
+    "revert": [
+      {
+        "k": "reg_del",
+        "hive": "HKLM",
+        "path": "SYSTEM\\CurrentControlSet\\Services\\AFD\\Parameters",
+        "name": "FastSendDatagramThreshold"
+      }
+    ],
+    "check": [
+      {
+        "k": "reg_eq",
+        "hive": "HKLM",
+        "path": "SYSTEM\\CurrentControlSet\\Services\\AFD\\Parameters",
+        "name": "FastSendDatagramThreshold",
+        "value": 1500
+      }
+    ],
+    "risk": "Avanzado",
+    "manual": true,
+    "restore_point": false
+  },
+  {
+    "id": "lat18_no_task_offload",
+    "sec": "latencia",
+    "profile": "high",
+    "title": "Sin descarga de tareas TCP a la tarjeta de red",
+    "desc": "Desactiva que la tarjeta de red procese por su cuenta parte del TCP. En algunas tarjetas baja micro-latencias y jitter; a cambio ese trabajo lo hace la CPU (un poco más de uso) y puede bajar la velocidad máxima.",
+    "tip": "Es para bajar latencia, no para velocidad. Mide antes y despues con el Modo Laboratorio; si no notas mejora, dejalo apagado. Requiere reiniciar.",
+    "breaks": [
+      "Puede bajar la velocidad maxima de descarga y subida"
+    ],
+    "restart": "reboot",
+    "apply": [
+      {
+        "k": "reg_set",
+        "hive": "HKLM",
+        "path": "SYSTEM\\CurrentControlSet\\Services\\Tcpip\\Parameters",
+        "name": "DisableTaskOffload",
+        "type": "DWORD",
+        "value": 1
+      }
+    ],
+    "revert": [
+      {
+        "k": "reg_del",
+        "hive": "HKLM",
+        "path": "SYSTEM\\CurrentControlSet\\Services\\Tcpip\\Parameters",
+        "name": "DisableTaskOffload"
+      }
+    ],
+    "check": [
+      {
+        "k": "reg_eq",
+        "hive": "HKLM",
+        "path": "SYSTEM\\CurrentControlSet\\Services\\Tcpip\\Parameters",
+        "name": "DisableTaskOffload",
+        "value": 1
+      }
+    ],
+    "risk": "Avanzado",
+    "manual": true,
+    "restore_point": false
   }
 ]
