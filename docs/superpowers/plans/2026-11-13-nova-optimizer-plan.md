@@ -19,6 +19,8 @@
 ## Review Focus
 1. Registry types: DWORD, QWORD, SZ, MULTI_SZ, and deletion of nonexistent keys must not crash the executor.
 2. Privileged access: When a command requires Administrator privileges, error states must be cleanly caught, surfaced to the UI, and logged without hanging the process.
+- Security & CSRF Defense: Local HTTP server must bind exclusively to `127.0.0.1`, generate a per-launch session token, validate `Host` and `Origin` headers, and require `X-Auth-Token` on all mutations.
+- Test Isolation: Test suite must use a mock registry / dry-run executor to prevent accidental mutation of the developer's live Windows environment.
 3. Service state restoration: Services disabled by a profile must be restored to their exact prior startup type (`Manual`, `Automatic`, etc.) rather than assumed defaults.
 4. Active process watcher robustness: Rapid process spawn/exit cycles must not leak timers or leave orphaned affinity masks.
 5. Numerical stability in Welch's t-test: Identical pre/post values or zero variance must yield $p = 1.0$ without division-by-zero exceptions.
@@ -69,9 +71,7 @@ git commit -m "feat: add 195-tweak catalog and state persistence engine"
 - Create: `src/engine/executor.js`
 - Test: `tests/executor.test.js`
 
-**Interfaces:**
-- Consumes: `catalog.json`, `StateManager`
-- Produces: `Executor` class with `applyTweak(tweakId)`, `revertTweak(tweakId)`, `checkTweak(tweakId)`, `backupValue(action)`.
+Create `tests/executor.test.js` testing reading registry values, executing dry-run or mock registry modifications, checking value equivalence (`reg_eq`), and verifying rollback states without writing to live Windows system keys.
 
 - [ ] **Step 1: Write the failing test for Executor**
 

@@ -44,6 +44,12 @@ The tool provides gamers and power users with:
 ## 3. Architecture & Subsystems
 
 ```
+- **Test Isolation:** Unit and integration tests must run in isolated mock/dry-run mode without mutating the host machine's live registry, BCD, or services.
+- **Local Daemon Security:** When running elevated, the local HTTP API must prevent CSRF and DNS rebinding attacks by:
+  1. Binding strictly to `127.0.0.1` (never `0.0.0.0`).
+  2. Generating a cryptographically random per-process session token required via `X-Auth-Token` on all mutation endpoints.
+  3. Enforcing strict `Host` and `Origin` header validation against `127.0.0.1:<port>` / `localhost:<port>`.
+  4. Enforcing `Content-Type: application/json` on all state-altering requests.
 ┌─────────────────────────────────────────────────────────────┐
 │                 Nova Optimizer Desktop UI                   │
 │   (Dashboard, Modes, Catalog, Game Center, Cleaner, DNS,   │
