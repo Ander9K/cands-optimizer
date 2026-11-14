@@ -276,7 +276,7 @@ export async function createServer(options = {}) {
         return;
       }
 
-      if (pathname === '/api/shutdown' && (method === 'POST' || method === 'GET')) {
+      if (pathname === '/api/shutdown' && method === 'POST') {
         sendJson(200, { shuttingDown: true });
         setTimeout(() => {
           server.close(() => {

@@ -100,4 +100,12 @@ describe('Server REST API & Security Shield', () => {
     assert.ok(data.hardware);
     assert.ok(data.eventLogs);
   });
+
+  test('rejects GET /api/shutdown and requires authenticated POST', async () => {
+    const getRes = await fetch(`${baseUrl}/api/shutdown`);
+    assert.strictEqual(getRes.status, 404);
+
+    const postRes = await fetch(`${baseUrl}/api/shutdown`, { method: 'POST' });
+    assert.strictEqual(postRes.status, 401);
+  });
 });

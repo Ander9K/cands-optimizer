@@ -2,6 +2,19 @@
 
 const token = window.__NOVA_TOKEN__ || '';
 
+function escapeHtml(str) {
+  if (typeof str !== 'string') return String(str ?? '');
+  return str.replace(/[&<>"']/g, (m) => {
+    switch (m) {
+      case '&': return '&amp;';
+      case '<': return '&lt;';
+      case '>': return '&gt;';
+      case '"': return '&quot;';
+      case "'": return '&#39;';
+      default: return m;
+    }
+  });
+}
 // Toast System (Replaces browser alert)
 function showToast(title, message, type = 'info') {
   const container = document.getElementById('toast-container');
@@ -263,8 +276,8 @@ async function loadModes() {
           <div class="mode-icon ${meta.style}">${meta.icon}</div>
           ${currentModeId === p.id ? '<span class="badge badge-success">Activo Ahora</span>' : '<span class="badge badge-mode">Listo</span>'}
         </div>
-        <h3>${p.name}</h3>
-        <p>${p.description}</p>
+        <h3>${escapeHtml(p.name)}</h3>
+        <p>${escapeHtml(p.description)}</p>
         <div class="text-muted" style="font-size:12px; margin-bottom:18px;">✨ Incluye ${p.tweakCount} ajustes de latencia y sistema</div>
       </div>
       <button class="btn ${currentModeId === p.id ? 'btn-secondary' : 'btn-primary'}" data-profile="${p.id}">
@@ -340,12 +353,12 @@ function renderCatalog() {
     item.innerHTML = `
       <div class="tweak-info">
         <div class="tweak-title-row">
-          <span class="tweak-title">${tweak.title}</span>
-          <span class="badge badge-mode">${tweak.sec}</span>
+          <span class="tweak-title">${escapeHtml(tweak.title)}</span>
+          <span class="badge badge-mode">${escapeHtml(tweak.sec)}</span>
           ${tweak.restart === 'reboot' ? '<span class="badge badge-warning">Reinicio</span>' : ''}
           ${tweak.profile === 'basic' ? '<span class="badge badge-success">Seguro</span>' : '<span class="badge badge-primary">Avanzado</span>'}
         </div>
-        <div class="tweak-desc">${tweak.desc}</div>
+        <div class="tweak-desc">${escapeHtml(tweak.desc)}</div>
       </div>
       <label class="switch">
         <input type="checkbox" ${tweak.isApplied ? 'checked' : ''} data-id="${tweak.id}">
@@ -397,7 +410,7 @@ async function loadGameCenter() {
     data.activeGames.forEach(g => {
       const div = document.createElement('div');
       div.className = 'alert alert-success';
-      div.innerHTML = `<span>🚀</span> <div><strong>${g.name}</strong> activo — Prioridad Alta asignada, Temporizador persistente 0.5ms y Memoria RAM liberada.</div>`;
+      div.innerHTML = `<span>🚀</span> <div><strong>${escapeHtml(g.name)}</strong> activo — Prioridad Alta asignada, Temporizador persistente 0.5ms y Memoria RAM liberada.</div>`;
       box.appendChild(div);
     });
   } else {
@@ -443,10 +456,10 @@ document.getElementById('btn-scan-cleaner')?.addEventListener('click', async () 
     row.innerHTML = `
       <div class="tweak-info">
         <div class="tweak-title-row">
-          <span class="tweak-title">${t.name}</span>
+          <span class="tweak-title">${escapeHtml(t.name)}</span>
           <span class="badge badge-primary">${t.mb} MB (${t.files} archivos)</span>
         </div>
-        <div class="tweak-desc">${t.desc}</div>
+        <div class="tweak-desc">${escapeHtml(t.desc)}</div>
       </div>
       <label class="switch">
         <input type="checkbox" checked data-target-id="${t.id}" data-category="${t.id.includes('cache') ? 'shader' : 'temp'}">
@@ -784,11 +797,7 @@ setInterval(() => {
   fetch('/api/heartbeat').catch(() => {});
 }, 2500);
 
-window.addEventListener('beforeunload', () => {
-  try {
-    navigator.sendBeacon('/api/shutdown');
-  } catch {}
-});
+
 
 // Initial boot
 loadStatus();
