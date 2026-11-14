@@ -14,8 +14,11 @@
     <!-- Sidebar -->
     <aside class="sidebar">
       <div class="brand">
-        <div class="brand-logo">CANDS</div>
-        <div class="brand-sub">OPTIMIZER PRO</div>
+        <div class="brand-icon-box">⚡</div>
+        <div class="brand-title-box">
+          <div class="brand-logo">CANDS</div>
+          <div class="brand-sub">OPTIMIZER PRO</div>
+        </div>
       </div>
 
       <nav class="nav-menu">
@@ -26,7 +29,7 @@
           <span class="icon">⚡</span> Modos 1-Clic
         </button>
         <button class="nav-item" data-tab="catalog">
-          <span class="icon">🛠️</span> Catálogo de Tweaks (<span id="badge-total-tweaks">229</span>)
+          <span class="icon">🛠️</span> Catálogo de Tweaks <span class="badge-count" id="badge-total-tweaks">229</span>
         </button>
         <button class="nav-item" data-tab="gamecenter">
           <span class="icon">🎮</span> Centro de Juegos
@@ -60,7 +63,9 @@
     <main class="main-content">
       <!-- Top Bar -->
       <header class="topbar">
-        <div class="topbar-title" id="page-title">Panel de Control</div>
+        <div class="topbar-title" id="page-title">
+          <span>📊</span> Panel de Control
+        </div>
         <div class="topbar-actions">
           <div class="badge badge-mode" id="topbar-current-mode">Modo: Estándar</div>
           <button class="btn btn-danger btn-sm" id="btn-quick-restore">Restaurar de Fábrica</button>
@@ -72,6 +77,52 @@
 
         <!-- DASHBOARD VIEW -->
         <section id="view-dashboard" class="tab-view active">
+          <!-- Live Telemetry Gauges -->
+          <div class="telemetry-row">
+            <div class="gauge-card">
+              <div class="gauge-wrapper">
+                <svg class="gauge-svg" viewBox="0 0 72 72">
+                  <circle class="gauge-bg" cx="36" cy="36" r="30"></circle>
+                  <circle class="gauge-progress emerald" id="gauge-health-circle" cx="36" cy="36" r="30" stroke-dasharray="188.5" stroke-dashoffset="18.8"></circle>
+                </svg>
+                <span class="gauge-value-text" id="gauge-health-val">90%</span>
+              </div>
+              <div class="gauge-info">
+                <span class="gauge-label">Salud del Sistema</span>
+                <span class="gauge-desc" id="gauge-health-desc">Excelente</span>
+              </div>
+            </div>
+
+            <div class="gauge-card">
+              <div class="gauge-wrapper">
+                <svg class="gauge-svg" viewBox="0 0 72 72">
+                  <circle class="gauge-bg" cx="36" cy="36" r="30"></circle>
+                  <circle class="gauge-progress cyan" id="gauge-tweaks-circle" cx="36" cy="36" r="30" stroke-dasharray="188.5" stroke-dashoffset="160"></circle>
+                </svg>
+                <span class="gauge-value-text" id="gauge-tweaks-val">0</span>
+              </div>
+              <div class="gauge-info">
+                <span class="gauge-label">Tweaks Activos</span>
+                <span class="gauge-desc">de 229 optimizaciones</span>
+              </div>
+            </div>
+
+            <div class="gauge-card">
+              <div class="gauge-wrapper">
+                <svg class="gauge-svg" viewBox="0 0 72 72">
+                  <circle class="gauge-bg" cx="36" cy="36" r="30"></circle>
+                  <circle class="gauge-progress indigo" id="gauge-timer-circle" cx="36" cy="36" r="30" stroke-dasharray="188.5" stroke-dashoffset="94.2"></circle>
+                </svg>
+                <span class="gauge-value-text" id="gauge-timer-val">1.0ms</span>
+              </div>
+              <div class="gauge-info">
+                <span class="gauge-label">Resolución Timer</span>
+                <span class="gauge-desc" id="gauge-timer-desc">Estándar</span>
+              </div>
+            </div>
+          </div>
+
+          <!-- Hardware Specs Grid -->
           <div class="card-grid">
             <div class="card stat-card">
               <div class="card-title">Procesador (CPU)</div>
@@ -89,15 +140,15 @@
               <div class="card-sub" id="hw-ram-channel">-</div>
             </div>
             <div class="card stat-card">
-              <div class="card-title">Ajustes Activos</div>
-              <div class="card-value highlight" id="stat-applied-tweaks">0</div>
-              <div class="card-sub">de 229 optimizaciones disponibles</div>
+              <div class="card-title">Almacenamiento (Disco)</div>
+              <div class="card-value" id="hw-disk-name">Cargando...</div>
+              <div class="card-sub" id="hw-disk-type">SSD / Sistema</div>
             </div>
           </div>
 
           <div class="section-box mt-4">
-            <h3>Diagnóstico de Salud y Conflictos</h3>
-            <div id="diagnostics-alerts" class="alert-container mt-2">
+            <h3 style="font-size: 16px; font-weight: 800; margin-bottom: 12px;">Diagnóstico de Salud y Conflictos de Software</h3>
+            <div id="diagnostics-alerts" class="alert-container">
               <div class="alert alert-info">Analizando estado de Windows, hardware y controladores...</div>
             </div>
           </div>
@@ -138,14 +189,14 @@
         <section id="view-gamecenter" class="tab-view">
           <div class="section-header">
             <h2>Centro de Juegos y Auto-Booster</h2>
-            <p class="subtitle">Al detectar un juego abierto, Nova Optimizer aplica prioridad alta, afinidad de CPU, temporizador a 0.5 ms y limpia la memoria RAM en tiempo real.</p>
+            <p class="subtitle">Al detectar un juego abierto, Cands Optimizer aplica prioridad alta, afinidad de CPU, temporizador persistente a 0.5 ms y limpia la memoria RAM en tiempo real.</p>
           </div>
 
           <div class="card booster-status-card">
-            <div class="booster-header">
+            <div style="display:flex; justify-content:space-between; align-items:center;">
               <div>
-                <h3>Estado del Booster Automático</h3>
-                <p class="text-muted">Monitoreando procesos cada 3 segundos</p>
+                <h3 style="font-size: 18px; font-weight: 800;">Estado del Booster Automático</h3>
+                <p class="text-muted" style="margin-top: 4px;">Monitoreando procesos cada 3 segundos (Roblox, Valorant, CS2, Fortnite, etc.)</p>
               </div>
               <span class="badge badge-success" id="booster-badge">Activo</span>
             </div>
@@ -155,7 +206,7 @@
           </div>
 
           <div class="section-box mt-4">
-            <h3>Añadir Juego Personalizado</h3>
+            <h3 style="font-size: 16px; font-weight: 800;">Añadir Juego Personalizado</h3>
             <div class="form-row mt-2">
               <input type="text" id="custom-game-input" class="input-text" placeholder="Nombre del ejecutable (ejemplo: MiJuego.exe)">
               <button class="btn btn-primary" id="btn-add-game">Añadir al Catálogo</button>
@@ -170,13 +221,22 @@
             <p class="subtitle">Elimina cachés de sombreadores DirectX/NVIDIA/AMD, archivos temporales y cachés web que causan microtirones tras actualizar drivers.</p>
           </div>
 
-          <div class="cleaner-actions">
-            <button class="btn btn-secondary" id="btn-scan-cleaner">Analizar Espacio</button>
-            <button class="btn btn-primary" id="btn-run-cleaner">Limpiar Elementos Marcados</button>
-            <span class="cleaner-total-label" id="cleaner-total-space">Espacio encontrado: 0.0 MB</span>
+          <div class="card" style="margin-bottom: 20px;">
+            <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 14px;">
+              <div style="display: flex; gap: 10px;">
+                <button class="btn btn-secondary" id="btn-scan-cleaner">Analizar Espacio</button>
+                <button class="btn btn-primary" id="btn-run-cleaner">Limpiar Elementos Marcados</button>
+              </div>
+              <span class="badge badge-primary" style="font-size: 14px; padding: 8px 16px;" id="cleaner-total-space">Espacio encontrado: 0.0 MB</span>
+            </div>
+            <div style="display: flex; gap: 8px; margin-top: 16px;">
+              <button class="btn btn-secondary btn-sm" id="btn-select-all-cleaner">Seleccionar Todo</button>
+              <button class="btn btn-secondary btn-sm" id="btn-select-shaders-cleaner">Solo Shaders (GPU)</button>
+              <button class="btn btn-secondary btn-sm" id="btn-select-temp-cleaner">Solo Temporales</button>
+            </div>
           </div>
 
-          <div class="cleaner-targets-list mt-3" id="cleaner-targets-container">
+          <div class="cleaner-targets-list" id="cleaner-targets-container">
             <!-- Dynamically populated -->
           </div>
         </section>
@@ -188,12 +248,12 @@
             <p class="subtitle">Compara los servidores DNS más rápidos desde tu ubicación y aplícalos con un solo clic.</p>
           </div>
 
-          <div class="network-actions">
+          <div style="display: flex; gap: 12px; margin-bottom: 20px;">
             <button class="btn btn-primary" id="btn-benchmark-dns">Medir Latencia DNS</button>
             <button class="btn btn-secondary" id="btn-flush-dns">Vaciar Caché DNS (Flush)</button>
           </div>
 
-          <div class="dns-grid mt-3" id="dns-results-container">
+          <div class="dns-grid" id="dns-results-container">
             <!-- Dynamically populated -->
           </div>
         </section>
@@ -205,25 +265,25 @@
             <p class="subtitle">¿Un ajuste ayuda de verdad o es placebo? Mide 15 veces el micro-rendimiento ANTES, aplica tu cambio, y mide 15 veces DESPUÉS para obtener una prueba estadística matemática.</p>
           </div>
 
-          <div class="lab-dashboard">
+          <div class="lab-dashboard" style="display: grid; grid-template-columns: 1fr 1fr; gap: 20px;">
             <div class="lab-col card">
-              <h3>1) Medición ANTES</h3>
-              <p class="text-muted">Mide la latencia de referencia de tu equipo.</p>
-              <button class="btn btn-secondary mt-2" id="btn-lab-measure-before">Medir ANTES (15 pasadas)</button>
+              <h3 style="font-size: 17px; font-weight: 800;">1) Medición ANTES</h3>
+              <p class="text-muted" style="margin-top: 4px;">Mide la latencia de referencia de tu equipo.</p>
+              <button class="btn btn-secondary mt-3" id="btn-lab-measure-before">Medir ANTES (15 pasadas)</button>
               <div class="lab-stats mt-3" id="lab-stats-before">Sin datos</div>
             </div>
 
             <div class="lab-col card">
-              <h3>2) Medición DESPUÉS</h3>
-              <p class="text-muted">Aplica tu ajuste y vuelve a medir.</p>
-              <button class="btn btn-secondary mt-2" id="btn-lab-measure-after">Medir DESPUÉS (15 pasadas)</button>
+              <h3 style="font-size: 17px; font-weight: 800;">2) Medición DESPUÉS</h3>
+              <p class="text-muted" style="margin-top: 4px;">Aplica tu ajuste y vuelve a medir.</p>
+              <button class="btn btn-secondary mt-3" id="btn-lab-measure-after">Medir DESPUÉS (15 pasadas)</button>
               <div class="lab-stats mt-3" id="lab-stats-after">Sin datos</div>
             </div>
           </div>
 
           <div class="lab-result-box card mt-4" id="lab-verdict-box">
-            <h3>Veredicto Estadístico</h3>
-            <p id="lab-verdict-text" class="text-muted">Ejecuta ambas mediciones para calcular el t-test y la significancia estadística (p < 0.05).</p>
+            <h3 style="font-size: 17px; font-weight: 800;">Veredicto Estadístico</h3>
+            <p id="lab-verdict-text" class="text-muted" style="margin-top: 8px;">Ejecuta ambas mediciones para calcular el t-test y la significancia estadística (p &lt; 0.05).</p>
           </div>
         </section>
 
@@ -231,58 +291,78 @@
         <section id="view-aim" class="tab-view">
           <div class="section-header">
             <h2>Puntería y Calentamiento</h2>
-            <p class="subtitle">Conversor de sensibilidad entre juegos (cm/360°) y prueba de tiempo de reacción milimétrico.</p>
+            <p class="subtitle">Entrenador de puntería reactiva, prueba de tiempo de reacción milimétrico y conversor de sensibilidad entre juegos (cm/360°).</p>
           </div>
 
-          <div class="card-grid">
-            <!-- Sensitivity Converter -->
+          <div class="card-grid" style="grid-template-columns: 1fr 1fr;">
+            <!-- Interactive Aim Flick Trainer Canvas -->
             <div class="card">
-              <h3>Conversor de Sensibilidad (cm/360°)</h3>
-              <div class="form-group mt-2">
-                <label>Juego de Origen</label>
-                <select id="sens-from-game" class="input-select">
-                  <option value="cs2">Counter-Strike 2 / CS:GO</option>
-                  <option value="valorant">VALORANT</option>
-                  <option value="apex">Apex Legends</option>
-                  <option value="overwatch">Overwatch 2</option>
-                  <option value="fortnite">Fortnite</option>
-                  <option value="cod">Call of Duty / Warzone</option>
-                </select>
+              <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom: 12px;">
+                <h3 style="font-size: 16px; font-weight: 800;">Entrenador de Puntería (Target Flick)</h3>
+                <div id="aim-game-stats" style="font-size: 12.5px; font-family: var(--font-mono); color: var(--accent-cyan);">Tiempo: 30s | Aciertos: 0</div>
               </div>
-              <div class="form-group">
-                <label>Sensibilidad Actual</label>
-                <input type="number" step="0.01" id="sens-value" class="input-text" value="1.0">
-              </div>
-              <div class="form-group">
-                <label>DPI de tu Ratón</label>
-                <input type="number" id="sens-dpi" class="input-text" value="800">
-              </div>
-              <div class="form-group">
-                <label>Juego de Destino</label>
-                <select id="sens-to-game" class="input-select">
-                  <option value="valorant">VALORANT</option>
-                  <option value="cs2">Counter-Strike 2 / CS:GO</option>
-                  <option value="apex">Apex Legends</option>
-                  <option value="overwatch">Overwatch 2</option>
-                  <option value="fortnite">Fortnite</option>
-                  <option value="cod">Call of Duty / Warzone</option>
-                </select>
-              </div>
-              <button class="btn btn-primary mt-2" id="btn-convert-sens">Calcular Conversión</button>
-              <div class="sens-result mt-3" id="sens-result-box">
-                <div>Sensibilidad equivalente: <strong id="sens-res-val">-</strong></div>
-                <div>Giro completo (cm/360°): <strong id="sens-res-cm">- cm</strong></div>
+              <div style="position: relative;">
+                <canvas id="aim-canvas" class="aim-canvas" width="600" height="340"></canvas>
+                <div id="aim-start-overlay" style="position: absolute; top:0; left:0; right:0; bottom:0; display:flex; flex-direction:column; align-items:center; justify-content:center; background:rgba(8,10,15,0.85); border-radius:var(--radius-lg);">
+                  <button class="btn btn-primary" id="btn-start-aim">Comenzar Entrenamiento (30s)</button>
+                  <p class="text-muted mt-2" style="font-size: 12px;">Haz clic en los objetivos en cuanto aparezcan</p>
+                </div>
               </div>
             </div>
 
-            <!-- Reaction Time Test -->
-            <div class="card">
-              <h3>Prueba de Tiempo de Reacción</h3>
-              <p class="text-muted">Haz clic en el recuadro en cuanto cambie a color VERDE.</p>
-              <div class="reaction-box waiting mt-3" id="reaction-box">
-                <span id="reaction-text">Haz clic aquí para empezar</span>
+            <!-- Reaction Time Test & Sensitivity Converter -->
+            <div style="display: flex; flex-direction: column; gap: 20px;">
+              <!-- Reaction Time Test -->
+              <div class="card">
+                <h3 style="font-size: 16px; font-weight: 800;">Prueba de Tiempo de Reacción</h3>
+                <p class="text-muted" style="margin-top: 4px; margin-bottom: 12px;">Haz clic en el recuadro en cuanto cambie a color VERDE.</p>
+                <div class="reaction-box waiting" id="reaction-box">
+                  <span id="reaction-text">Haz clic aquí para empezar</span>
+                </div>
+                <div class="mt-2" style="font-family: var(--font-mono); font-size: 13px;" id="reaction-stats">Último tiempo: - ms</div>
               </div>
-              <div class="mt-3" id="reaction-stats">Último tiempo: - ms</div>
+
+              <!-- Sensitivity Converter -->
+              <div class="card">
+                <h3 style="font-size: 16px; font-weight: 800;">Conversor de Sensibilidad (cm/360°)</h3>
+                <div class="form-row mt-2">
+                  <div class="form-group" style="flex:1;">
+                    <label>Juego Origen</label>
+                    <select id="sens-from-game" class="input-select">
+                      <option value="cs2">CS2 / CS:GO</option>
+                      <option value="valorant">VALORANT</option>
+                      <option value="apex">Apex Legends</option>
+                      <option value="overwatch">Overwatch 2</option>
+                      <option value="fortnite">Fortnite</option>
+                      <option value="cod">Call of Duty</option>
+                    </select>
+                  </div>
+                  <div class="form-group" style="flex:1;">
+                    <label>Sensibilidad</label>
+                    <input type="number" step="0.01" id="sens-value" class="input-text" value="1.0">
+                  </div>
+                  <div class="form-group" style="flex:1;">
+                    <label>DPI</label>
+                    <input type="number" id="sens-dpi" class="input-text" value="800">
+                  </div>
+                  <div class="form-group" style="flex:1;">
+                    <label>Juego Destino</label>
+                    <select id="sens-to-game" class="input-select">
+                      <option value="valorant">VALORANT</option>
+                      <option value="cs2">CS2 / CS:GO</option>
+                      <option value="apex">Apex Legends</option>
+                      <option value="overwatch">Overwatch 2</option>
+                      <option value="fortnite">Fortnite</option>
+                      <option value="cod">Call of Duty</option>
+                    </select>
+                  </div>
+                </div>
+                <button class="btn btn-primary btn-sm" id="btn-convert-sens">Calcular Conversión</button>
+                <div class="sens-result mt-3" style="display:flex; justify-content:space-between; font-family: var(--font-mono); font-size: 13px;" id="sens-result-box">
+                  <div>Equivalente: <strong style="color:var(--accent-cyan);" id="sens-res-val">-</strong></div>
+                  <div>Giro 360°: <strong style="color:var(--accent-emerald);" id="sens-res-cm">- cm</strong></div>
+                </div>
+              </div>
             </div>
           </div>
         </section>
@@ -299,9 +379,9 @@
           </div>
 
           <div class="card">
-            <h3>Registro de Modificaciones</h3>
-            <div class="history-log mt-2" id="history-log-container">
-              <!-- Dynamically populated -->
+            <h3 style="font-size: 16px; font-weight: 800; margin-bottom: 14px;">Registro de Modificaciones</h3>
+            <div class="history-log" id="history-log-container">
+              <p class="text-muted">No hay modificaciones registradas en esta sesión.</p>
             </div>
           </div>
         </section>
@@ -309,6 +389,21 @@
       </div>
     </main>
   </div>
+
+  <!-- Custom Confirmation Modal (Replaces browser confirm) -->
+  <div id="confirm-modal" class="modal-overlay">
+    <div class="modal-card">
+      <div class="modal-header" id="modal-title">Confirmar Acción</div>
+      <div class="modal-body" id="modal-message">¿Estás seguro de que deseas realizar esta acción?</div>
+      <div class="modal-actions">
+        <button class="btn btn-secondary" id="modal-btn-cancel">Cancelar</button>
+        <button class="btn btn-danger" id="modal-btn-confirm">Confirmar</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Floating Toast Notifications Container (Replaces browser alert) -->
+  <div id="toast-container"></div>
 
   <script src="app.js"></script>
 </body>
