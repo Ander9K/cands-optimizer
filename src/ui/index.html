@@ -1,0 +1,315 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Nova Optimizer - Suite de Rendimiento y Baja Latencia</title>
+  <link rel="stylesheet" href="style.css">
+  <script>
+    window.__NOVA_TOKEN__ = "__NOVA_TOKEN__";
+  </script>
+</head>
+<body>
+  <div class="app-layout">
+    <!-- Sidebar -->
+    <aside class="sidebar">
+      <div class="brand">
+        <div class="brand-logo">NOVA</div>
+        <div class="brand-sub">OPTIMIZER PRO</div>
+      </div>
+
+      <nav class="nav-menu">
+        <button class="nav-item active" data-tab="dashboard">
+          <span class="icon">📊</span> Panel de Control
+        </button>
+        <button class="nav-item" data-tab="modes">
+          <span class="icon">⚡</span> Modos 1-Clic
+        </button>
+        <button class="nav-item" data-tab="catalog">
+          <span class="icon">🛠️</span> Catálogo de Tweaks (<span id="badge-total-tweaks">195</span>)
+        </button>
+        <button class="nav-item" data-tab="gamecenter">
+          <span class="icon">🎮</span> Centro de Juegos
+        </button>
+        <button class="nav-item" data-tab="cleaner">
+          <span class="icon">🧹</span> Limpieza Profunda
+        </button>
+        <button class="nav-item" data-tab="network">
+          <span class="icon">🌐</span> Red y DNS
+        </button>
+        <button class="nav-item" data-tab="lab">
+          <span class="icon">🧪</span> Laboratorio A/B
+        </button>
+        <button class="nav-item" data-tab="aim">
+          <span class="icon">🎯</span> Puntería y Calentamiento
+        </button>
+        <button class="nav-item" data-tab="history">
+          <span class="icon">⏱️</span> Historial y Restaurar
+        </button>
+      </nav>
+
+      <div class="sidebar-footer">
+        <div class="system-status-indicator">
+          <span class="pulse-dot"></span>
+          <span id="global-timer-status">Temporizador: 1.0 ms</span>
+        </div>
+      </div>
+    </aside>
+
+    <!-- Main Content Area -->
+    <main class="main-content">
+      <!-- Top Bar -->
+      <header class="topbar">
+        <div class="topbar-title" id="page-title">Panel de Control</div>
+        <div class="topbar-actions">
+          <div class="badge badge-mode" id="topbar-current-mode">Modo: Estándar</div>
+          <button class="btn btn-danger btn-sm" id="btn-quick-restore">Restaurar de Fábrica</button>
+        </div>
+      </header>
+
+      <!-- View Sections -->
+      <div class="content-body">
+
+        <!-- DASHBOARD VIEW -->
+        <section id="view-dashboard" class="tab-view active">
+          <div class="card-grid">
+            <div class="card stat-card">
+              <div class="card-title">Procesador (CPU)</div>
+              <div class="card-value" id="hw-cpu-name">Cargando...</div>
+              <div class="card-sub" id="hw-cpu-cores">- núcleos / - hilos</div>
+            </div>
+            <div class="card stat-card">
+              <div class="card-title">Tarjeta Gráfica (GPU)</div>
+              <div class="card-value" id="hw-gpu-name">Cargando...</div>
+              <div class="card-sub" id="hw-gpu-driver">Driver: -</div>
+            </div>
+            <div class="card stat-card">
+              <div class="card-title">Memoria RAM</div>
+              <div class="card-value" id="hw-ram-total">- GB</div>
+              <div class="card-sub" id="hw-ram-channel">-</div>
+            </div>
+            <div class="card stat-card">
+              <div class="card-title">Ajustes Activos</div>
+              <div class="card-value highlight" id="stat-applied-tweaks">0</div>
+              <div class="card-sub">de 195 optimizaciones disponibles</div>
+            </div>
+          </div>
+
+          <div class="section-box mt-4">
+            <h3>Diagnóstico de Salud y Conflictos</h3>
+            <div id="diagnostics-alerts" class="alert-container mt-2">
+              <div class="alert alert-info">Analizando estado de Windows, hardware y controladores...</div>
+            </div>
+          </div>
+        </section>
+
+        <!-- 1-CLICK MODES VIEW -->
+        <section id="view-modes" class="tab-view">
+          <div class="section-header">
+            <h2>Modos de Optimización 1-Clic</h2>
+            <p class="subtitle">Aplica un conjunto probado de ajustes según tu actividad. Al cambiar de modo, lo anterior se revierte automáticamente.</p>
+          </div>
+
+          <div class="modes-grid" id="modes-container">
+            <!-- Dynamically populated -->
+          </div>
+        </section>
+
+        <!-- CATALOG VIEW -->
+        <section id="view-catalog" class="tab-view">
+          <div class="section-header">
+            <h2>Catálogo de Ajustes de Windows</h2>
+            <p class="subtitle">195 ajustes independientes organizados por categorías. Cada ajuste es 100% reversible.</p>
+          </div>
+
+          <div class="catalog-filters">
+            <input type="text" id="catalog-search" class="input-search" placeholder="Buscar ajuste por nombre, palabra clave o descripción...">
+            <div class="category-pills" id="category-pills">
+              <!-- Dynamically populated -->
+            </div>
+          </div>
+
+          <div class="tweaks-list" id="tweaks-container">
+            <!-- Dynamically populated -->
+          </div>
+        </section>
+
+        <!-- GAME CENTER VIEW -->
+        <section id="view-gamecenter" class="tab-view">
+          <div class="section-header">
+            <h2>Centro de Juegos y Auto-Booster</h2>
+            <p class="subtitle">Al detectar un juego abierto, Nova Optimizer aplica prioridad alta, afinidad de CPU, temporizador a 0.5 ms y limpia la memoria RAM en tiempo real.</p>
+          </div>
+
+          <div class="card booster-status-card">
+            <div class="booster-header">
+              <div>
+                <h3>Estado del Booster Automático</h3>
+                <p class="text-muted">Monitoreando procesos cada 3 segundos</p>
+              </div>
+              <span class="badge badge-success" id="booster-badge">Activo</span>
+            </div>
+            <div class="active-games-box mt-3" id="active-games-list">
+              <p class="text-muted">No hay juegos en ejecución detectados actualmente.</p>
+            </div>
+          </div>
+
+          <div class="section-box mt-4">
+            <h3>Añadir Juego Personalizado</h3>
+            <div class="form-row mt-2">
+              <input type="text" id="custom-game-input" class="input-text" placeholder="Nombre del ejecutable (ejemplo: MiJuego.exe)">
+              <button class="btn btn-primary" id="btn-add-game">Añadir al Catálogo</button>
+            </div>
+          </div>
+        </section>
+
+        <!-- CLEANER VIEW -->
+        <section id="view-cleaner" class="tab-view">
+          <div class="section-header">
+            <h2>Limpieza Profunda del Sistema y Caché</h2>
+            <p class="subtitle">Elimina cachés de sombreadores DirectX/NVIDIA/AMD, archivos temporales y cachés web que causan microtirones tras actualizar drivers.</p>
+          </div>
+
+          <div class="cleaner-actions">
+            <button class="btn btn-secondary" id="btn-scan-cleaner">Analizar Espacio</button>
+            <button class="btn btn-primary" id="btn-run-cleaner">Limpiar Elementos Marcados</button>
+            <span class="cleaner-total-label" id="cleaner-total-space">Espacio encontrado: 0.0 MB</span>
+          </div>
+
+          <div class="cleaner-targets-list mt-3" id="cleaner-targets-container">
+            <!-- Dynamically populated -->
+          </div>
+        </section>
+
+        <!-- NETWORK VIEW -->
+        <section id="view-network" class="tab-view">
+          <div class="section-header">
+            <h2>Red y Servidores DNS</h2>
+            <p class="subtitle">Compara los servidores DNS más rápidos desde tu ubicación y aplícalos con un solo clic.</p>
+          </div>
+
+          <div class="network-actions">
+            <button class="btn btn-primary" id="btn-benchmark-dns">Medir Latencia DNS</button>
+            <button class="btn btn-secondary" id="btn-flush-dns">Vaciar Caché DNS (Flush)</button>
+          </div>
+
+          <div class="dns-grid mt-3" id="dns-results-container">
+            <!-- Dynamically populated -->
+          </div>
+        </section>
+
+        <!-- LAB VIEW -->
+        <section id="view-lab" class="tab-view">
+          <div class="section-header">
+            <h2>Modo Laboratorio A/B (Prueba de Welch t-test)</h2>
+            <p class="subtitle">¿Un ajuste ayuda de verdad o es placebo? Mide 15 veces el micro-rendimiento ANTES, aplica tu cambio, y mide 15 veces DESPUÉS para obtener una prueba estadística matemática.</p>
+          </div>
+
+          <div class="lab-dashboard">
+            <div class="lab-col card">
+              <h3>1) Medición ANTES</h3>
+              <p class="text-muted">Mide la latencia de referencia de tu equipo.</p>
+              <button class="btn btn-secondary mt-2" id="btn-lab-measure-before">Medir ANTES (15 pasadas)</button>
+              <div class="lab-stats mt-3" id="lab-stats-before">Sin datos</div>
+            </div>
+
+            <div class="lab-col card">
+              <h3>2) Medición DESPUÉS</h3>
+              <p class="text-muted">Aplica tu ajuste y vuelve a medir.</p>
+              <button class="btn btn-secondary mt-2" id="btn-lab-measure-after">Medir DESPUÉS (15 pasadas)</button>
+              <div class="lab-stats mt-3" id="lab-stats-after">Sin datos</div>
+            </div>
+          </div>
+
+          <div class="lab-result-box card mt-4" id="lab-verdict-box">
+            <h3>Veredicto Estadístico</h3>
+            <p id="lab-verdict-text" class="text-muted">Ejecuta ambas mediciones para calcular el t-test y la significancia estadística (p < 0.05).</p>
+          </div>
+        </section>
+
+        <!-- AIM VIEW -->
+        <section id="view-aim" class="tab-view">
+          <div class="section-header">
+            <h2>Puntería y Calentamiento</h2>
+            <p class="subtitle">Conversor de sensibilidad entre juegos (cm/360°) y prueba de tiempo de reacción milimétrico.</p>
+          </div>
+
+          <div class="card-grid">
+            <!-- Sensitivity Converter -->
+            <div class="card">
+              <h3>Conversor de Sensibilidad (cm/360°)</h3>
+              <div class="form-group mt-2">
+                <label>Juego de Origen</label>
+                <select id="sens-from-game" class="input-select">
+                  <option value="cs2">Counter-Strike 2 / CS:GO</option>
+                  <option value="valorant">VALORANT</option>
+                  <option value="apex">Apex Legends</option>
+                  <option value="overwatch">Overwatch 2</option>
+                  <option value="fortnite">Fortnite</option>
+                  <option value="cod">Call of Duty / Warzone</option>
+                </select>
+              </div>
+              <div class="form-group">
+                <label>Sensibilidad Actual</label>
+                <input type="number" step="0.01" id="sens-value" class="input-text" value="1.0">
+              </div>
+              <div class="form-group">
+                <label>DPI de tu Ratón</label>
+                <input type="number" id="sens-dpi" class="input-text" value="800">
+              </div>
+              <div class="form-group">
+                <label>Juego de Destino</label>
+                <select id="sens-to-game" class="input-select">
+                  <option value="valorant">VALORANT</option>
+                  <option value="cs2">Counter-Strike 2 / CS:GO</option>
+                  <option value="apex">Apex Legends</option>
+                  <option value="overwatch">Overwatch 2</option>
+                  <option value="fortnite">Fortnite</option>
+                  <option value="cod">Call of Duty / Warzone</option>
+                </select>
+              </div>
+              <button class="btn btn-primary mt-2" id="btn-convert-sens">Calcular Conversión</button>
+              <div class="sens-result mt-3" id="sens-result-box">
+                <div>Sensibilidad equivalente: <strong id="sens-res-val">-</strong></div>
+                <div>Giro completo (cm/360°): <strong id="sens-res-cm">- cm</strong></div>
+              </div>
+            </div>
+
+            <!-- Reaction Time Test -->
+            <div class="card">
+              <h3>Prueba de Tiempo de Reacción</h3>
+              <p class="text-muted">Haz clic en el recuadro en cuanto cambie a color VERDE.</p>
+              <div class="reaction-box waiting mt-3" id="reaction-box">
+                <span id="reaction-text">Haz clic aquí para empezar</span>
+              </div>
+              <div class="mt-3" id="reaction-stats">Último tiempo: - ms</div>
+            </div>
+          </div>
+        </section>
+
+        <!-- HISTORY VIEW -->
+        <section id="view-history" class="tab-view">
+          <div class="section-header">
+            <h2>Historial de Acciones y Restauración</h2>
+            <p class="subtitle">Registro completo de cada cambio aplicado. Puedes revertir cualquier ajuste individual o restaurar todos los valores originales de fábrica.</p>
+          </div>
+
+          <div class="history-actions mb-3">
+            <button class="btn btn-danger" id="btn-full-restore">Restaurar Todo al Estado Original de Windows</button>
+          </div>
+
+          <div class="card">
+            <h3>Registro de Modificaciones</h3>
+            <div class="history-log mt-2" id="history-log-container">
+              <!-- Dynamically populated -->
+            </div>
+          </div>
+        </section>
+
+      </div>
+    </main>
+  </div>
+
+  <script src="app.js"></script>
+</body>
+</html>

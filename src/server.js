@@ -1,0 +1,297 @@
+import http from 'node:http';
+import fs from 'node:fs';
+import path from 'node:path';
+import crypto from 'node:crypto';
+import { fileURLToPath } from 'node:url';
+
+import { StateManager, getCatalog } from './engine/state.js';
+import { Executor } from './engine/executor.js';
+import { ProfileManager } from './engine/profiles.js';
+import { GameBooster } from './engine/game-booster.js';
+import { SystemCleaner } from './engine/cleaner.js';
+import { NetworkEngine } from './engine/network.js';
+import { DiagnosticsScanner } from './engine/diagnostics.js';
+import { LabEngine } from './engine/lab.js';
+import { AimTools } from './engine/aim-tools.js';
+
+const __filename = fileURLToPath(import.meta.url);
+const __dirname = path.dirname(__filename);
+const uiDir = path.join(__dirname, 'ui');
+
+export async function createServer(options = {}) {
+  const token = options.token || crypto.randomBytes(32).toString('hex');
+  const stateManager = options.stateManager || new StateManager();
+  const executor = options.executor || new Executor(stateManager);
+  const profileManager = new ProfileManager(executor, stateManager);
+  const gameBooster = options.gameBooster || new GameBooster();
+  const cleaner = options.cleaner || new SystemCleaner();
+  const network = options.network || new NetworkEngine();
+  const diagnostics = options.diagnostics || new DiagnosticsScanner();
+  const lab = new LabEngine();
+  const aim = new AimTools();
+
+  // Start game booster background loop
+  if (!options.disableBooster) {
+    gameBooster.start();
+  }
+
+  const server = http.createServer(async (req, res) => {
+    const parsedUrl = new URL(req.url, `http://${req.headers.host || '127.0.0.1'}`);
+    const pathname = parsedUrl.pathname;
+    const method = req.method.toUpperCase();
+
+    // CORS & Host verification
+    const host = req.headers.host || '';
+    const origin = req.headers.origin || '';
+
+    // DNS rebinding protection
+    if (!host.startsWith('127.0.0.1:') && !host.startsWith('localhost:')) {
+      res.writeHead(403, { 'Content-Type': 'application/json' });
+      res.end(JSON.stringify({ error: 'Forbidden: Invalid Host header' }));
+      return;
+    }
+
+    // CSRF Protection for state-altering requests (POST, PUT, DELETE)
+    if (['POST', 'PUT', 'DELETE'].includes(method)) {
+      if (origin && !origin.startsWith('http://127.0.0.1:') && !origin.startsWith('http://localhost:')) {
+        res.writeHead(403, { 'Content-Type': 'application/json' });
+        res.end(JSON.stringify({ error: 'Forbidden: Cross-origin request rejected' }));
+        return;
+      }
+
+      const clientToken = req.headers['x-auth-token'];
+      if (!clientToken || clientToken !== token) {
+        res.writeHead(401, { 'Content-Type': 'application/json' });
+        res.end(JSON.stringify({ error: 'Unauthorized: Invalid or missing X-Auth-Token' }));
+        return;
+      }
+    }
+
+    // Helper to read JSON body
+    const readJson = () => new Promise((resolve) => {
+      let body = '';
+      req.on('data', chunk => { body += chunk; });
+      req.on('end', () => {
+        try {
+          resolve(body ? JSON.parse(body) : {});
+        } catch {
+          resolve({});
+        }
+      });
+    });
+
+    const sendJson = (statusCode, data) => {
+      res.writeHead(statusCode, {
+        'Content-Type': 'application/json',
+        'Cache-Control': 'no-store'
+      });
+      res.end(JSON.stringify(data));
+    };
+
+    try {
+      // Static UI files
+      if (pathname === '/' || pathname === '/index.html') {
+        const indexPath = path.join(uiDir, 'index.html');
+        let html = fs.readFileSync(indexPath, 'utf8');
+        // Inject per-launch token securely into HTML
+        html = html.replace('__NOVA_TOKEN__', token);
+        res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' });
+        res.end(html);
+        return;
+      }
+
+      if (pathname === '/app.js') {
+        const js = fs.readFileSync(path.join(uiDir, 'app.js'), 'utf8');
+        res.writeHead(200, { 'Content-Type': 'application/javascript; charset=utf-8' });
+        res.end(js);
+        return;
+      }
+
+      if (pathname === '/style.css') {
+        const css = fs.readFileSync(path.join(uiDir, 'style.css'), 'utf8');
+        res.writeHead(200, { 'Content-Type': 'text/css; charset=utf-8' });
+        res.end(css);
+        return;
+      }
+
+      // API Endpoints
+      if (pathname === '/api/status' && method === 'GET') {
+        sendJson(200, {
+          status: 'online',
+          catalogCount: getCatalog().length,
+          appliedCount: Object.keys(stateManager.getAppliedTweaks()).length,
+          currentMode: stateManager.getCurrentMode(),
+          activeGames: gameBooster.getActiveGameCount(),
+          timerBoosted: gameBooster.isTimerBoosted
+        });
+        return;
+      }
+
+      if (pathname === '/api/catalog' && method === 'GET') {
+        const catalog = getCatalog();
+        const applied = stateManager.getAppliedTweaks();
+        const enriched = catalog.map(t => ({
+          ...t,
+          isApplied: Boolean(applied[t.id])
+        }));
+        sendJson(200, { catalog: enriched });
+        return;
+      }
+
+      if (pathname === '/api/tweak/apply' && method === 'POST') {
+        const { tweakId } = await readJson();
+        const result = await executor.applyTweak(tweakId);
+        sendJson(200, result);
+        return;
+      }
+
+      if (pathname === '/api/tweak/revert' && method === 'POST') {
+        const { tweakId } = await readJson();
+        const result = await executor.revertTweak(tweakId);
+        sendJson(200, result);
+        return;
+      }
+
+      if (pathname === '/api/profiles' && method === 'GET') {
+        sendJson(200, {
+          profiles: profileManager.getProfilesList(),
+          currentMode: stateManager.getCurrentMode()
+        });
+        return;
+      }
+
+      if (pathname === '/api/profile/apply' && method === 'POST') {
+        const { profileId } = await readJson();
+        const result = await profileManager.applyProfile(profileId);
+        sendJson(200, result);
+        return;
+      }
+
+      if (pathname === '/api/profile/restore' && method === 'POST') {
+        const result = await profileManager.restoreFactoryDefaults();
+        sendJson(200, result);
+        return;
+      }
+
+      if (pathname === '/api/booster/status' && method === 'GET') {
+        const scan = await gameBooster.scanAndOptimize();
+        sendJson(200, {
+          ...scan,
+          catalog: gameBooster.getGameCatalog()
+        });
+        return;
+      }
+
+      if (pathname === '/api/cleaner/scan' && method === 'POST') {
+        const scan = await cleaner.scanTargets();
+        sendJson(200, {
+          targets: scan,
+          totalBytes: cleaner.getTotalScannedBytes(scan),
+          totalMb: (cleaner.getTotalScannedBytes(scan) / (1024 * 1024)).toFixed(1)
+        });
+        return;
+      }
+
+      if (pathname === '/api/cleaner/clean' && method === 'POST') {
+        const { targetIds } = await readJson();
+        const result = await cleaner.cleanTargets(targetIds || []);
+        sendJson(200, result);
+        return;
+      }
+
+      if (pathname === '/api/network/dns/benchmark' && method === 'GET') {
+        const results = await network.benchmarkDns();
+        sendJson(200, { results });
+        return;
+      }
+
+      if (pathname === '/api/network/dns/apply' && method === 'POST') {
+        const { providerId } = await readJson();
+        const result = await network.setDns(providerId);
+        sendJson(200, result);
+        return;
+      }
+
+      if (pathname === '/api/network/dns/flush' && method === 'POST') {
+        const result = await network.flushDns();
+        sendJson(200, result);
+        return;
+      }
+
+      if (pathname === '/api/diagnostics' && method === 'GET') {
+        const [hw, logs, conflicts] = await Promise.all([
+          diagnostics.scanHardware(),
+          diagnostics.scanEventLogs(),
+          diagnostics.detectSoftwareConflicts()
+        ]);
+        sendJson(200, {
+          hardware: hw,
+          eventLogs: logs,
+          conflicts
+        });
+        return;
+      }
+
+      if (pathname === '/api/lab/benchmark' && method === 'POST') {
+        const { iterations } = await readJson();
+        const batch = await lab.runBenchmarkBatch(iterations || 15);
+        sendJson(200, { batch });
+        return;
+      }
+
+      if (pathname === '/api/lab/compare' && method === 'POST') {
+        const { batchBefore, batchAfter } = await readJson();
+        const comparison = lab.compareBatches(batchBefore, batchAfter);
+        sendJson(200, comparison);
+        return;
+      }
+
+      if (pathname === '/api/aim/convert' && method === 'POST') {
+        const { fromGame, toGame, sens, dpi } = await readJson();
+        const targetSens = aim.convertSensitivity(fromGame, toGame, parseFloat(sens) || 1.0);
+        const cm360 = aim.calculateCm360(fromGame, parseFloat(sens) || 1.0, parseInt(dpi, 10) || 800);
+        sendJson(200, {
+          targetSens: Math.round(targetSens * 1000) / 1000,
+          cm360: Math.round(cm360 * 10) / 10
+        });
+        return;
+      }
+
+      // 404
+      sendJson(404, { error: 'Not Found' });
+    } catch (err) {
+      sendJson(500, { error: err.message });
+    }
+  });
+
+  return new Promise((resolve) => {
+    const listenPort = options.port !== undefined ? options.port : 54321;
+    server.listen(listenPort, '127.0.0.1', () => {
+      const actualPort = server.address().port;
+      resolve({
+        server,
+        port: actualPort,
+        token,
+        url: `http://127.0.0.1:${actualPort}/?token=${token}`
+      });
+    });
+  });
+}
+
+// CLI entry point
+if (process.argv[1] === fileURLToPath(import.meta.url)) {
+  createServer().then(({ url, port }) => {
+    console.log(`====================================================`);
+    console.log(`   NOVA OPTIMIZER - Standalone Suite Active         `);
+    console.log(`   URL: ${url}`);
+    console.log(`   Listening on 127.0.0.1:${port} (Strict Loopback) `);
+    console.log(`====================================================`);
+
+    // Auto-launch default browser on Windows
+    try {
+      import('node:child_process').then(({ exec }) => {
+        exec(`start "" "${url}"`);
+      });
+    } catch {}
+  });
+}

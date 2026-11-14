@@ -1,0 +1,103 @@
+import { test, describe, before, after } from 'node:test';
+import assert from 'node:assert/strict';
+import http from 'node:http';
+import fs from 'node:fs';
+import path from 'node:path';
+import os from 'node:os';
+import { createServer } from '../src/server.js';
+import { StateManager } from '../src/engine/state.js';
+import { Executor } from '../src/engine/executor.js';
+
+describe('Server REST API & Security Shield', () => {
+  let serverInstance;
+  let port;
+  let token;
+  let baseUrl;
+  let tempDir;
+
+  before(async () => {
+    tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'nova-server-test-'));
+    const state = new StateManager(path.join(tempDir, 'state.json'));
+    const mockBackend = { registry: {}, services: {}, executedCommands: [] };
+    const executor = new Executor(state, { backend: mockBackend });
+    const mockDiagnostics = {
+      scanHardware: async () => ({ cpu: { name: 'Test CPU', cores: 8 } }),
+      scanEventLogs: async () => ({ bsodCount: 0, tdrCount: 0 }),
+      detectSoftwareConflicts: async () => ({ overlays: [], hasOverlayConflict: false })
+    };
+
+    const s = await createServer({
+      stateManager: state,
+      executor,
+      port: 0,
+      disableBooster: true,
+      diagnostics: mockDiagnostics
+    });
+    serverInstance = s.server;
+    port = s.port;
+    token = s.token;
+    baseUrl = `http://127.0.0.1:${port}`;
+  });
+
+  after(() => {
+    if (serverInstance) serverInstance.close();
+    fs.rmSync(tempDir, { recursive: true, force: true });
+  });
+
+  test('GET /api/status returns server metadata and token validation', async () => {
+    const res = await fetch(`${baseUrl}/api/status`);
+    assert.strictEqual(res.status, 200);
+    const data = await res.json();
+    assert.strictEqual(data.status, 'online');
+    assert.ok(data.catalogCount >= 195);
+  });
+
+  test('rejects mutation requests without valid X-Auth-Token header (CSRF prevention)', async () => {
+    const res = await fetch(`${baseUrl}/api/profile/apply`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ profileId: 'gaming' })
+    });
+
+    assert.strictEqual(res.status, 401, 'Must reject unauthenticated mutation with 401');
+  });
+
+  test('rejects mutation requests with invalid Origin header (DNS rebinding / cross-origin CSRF)', async () => {
+    const res = await fetch(`${baseUrl}/api/profile/apply`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'X-Auth-Token': token,
+        'Origin': 'http://malicious-website.com'
+      },
+      body: JSON.stringify({ profileId: 'gaming' })
+    });
+
+    assert.strictEqual(res.status, 403, 'Must reject untrusted origin with 403');
+  });
+
+  test('accepts valid authenticated mutation request and applies profile', async () => {
+    const res = await fetch(`${baseUrl}/api/profile/apply`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'X-Auth-Token': token,
+        'Origin': `http://127.0.0.1:${port}`
+      },
+      body: JSON.stringify({ profileId: 'gaming' })
+    });
+
+    assert.strictEqual(res.status, 200);
+    const data = await res.json();
+    assert.strictEqual(data.success, true);
+    assert.strictEqual(data.profileId, 'gaming');
+  });
+
+  test('GET /api/diagnostics returns hardware and health data', async () => {
+    const res = await fetch(`${baseUrl}/api/diagnostics`);
+    assert.strictEqual(res.status, 200);
+    const data = await res.json();
+    assert.ok(data.hardware);
+    assert.ok(data.eventLogs);
+  });
+});
