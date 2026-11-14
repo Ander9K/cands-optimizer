@@ -29,12 +29,25 @@ export async function createServer(options = {}) {
   const diagnostics = options.diagnostics || new DiagnosticsScanner();
   const lab = new LabEngine();
   const aim = new AimTools();
+  let lastHeartbeat = Date.now();
+  let watchdog = null;
+  if (options.enableWatchdog) {
+    const startupTime = Date.now();
+    watchdog = setInterval(() => {
+      if (Date.now() - startupTime < 15000) return; // 15s initial grace period
+      if (Date.now() - lastHeartbeat > 8000) {
+        clearInterval(watchdog);
+        server.close(() => {
+          process.exit(0);
+        });
+      }
+    }, 2000);
+  }
 
   // Start game booster background loop
   if (!options.disableBooster) {
     gameBooster.start();
   }
-
   const server = http.createServer(async (req, res) => {
     const parsedUrl = new URL(req.url, `http://${req.headers.host || '127.0.0.1'}`);
     const pathname = parsedUrl.pathname;
@@ -257,6 +270,22 @@ export async function createServer(options = {}) {
         return;
       }
 
+      if (pathname === '/api/heartbeat' && method === 'GET') {
+        lastHeartbeat = Date.now();
+        sendJson(200, { ok: true });
+        return;
+      }
+
+      if (pathname === '/api/shutdown' && (method === 'POST' || method === 'GET')) {
+        sendJson(200, { shuttingDown: true });
+        setTimeout(() => {
+          server.close(() => {
+            process.exit(0);
+          });
+        }, 100);
+        return;
+      }
+
       // 404
       sendJson(404, { error: 'Not Found' });
     } catch (err) {
@@ -284,7 +313,7 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const cliToken = process.argv[3] || undefined;
   const noAutoBrowser = Boolean(process.argv[3]);
 
-  createServer({ port: cliPort, token: cliToken }).then(({ url, port }) => {
+  createServer({ port: cliPort, token: cliToken, enableWatchdog: noAutoBrowser }).then(({ url, port }) => {
     console.log(`====================================================`);
     console.log(`   CANDS OPTIMIZER - Standalone Suite Active        `);
     console.log(`   URL: ${url}`);

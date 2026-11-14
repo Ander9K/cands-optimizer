@@ -17,7 +17,18 @@ namespace CandsOptimizer
         {
             try
             {
-                string appDir = AppDomain.CurrentDomain.BaseDirectory;
+                string appDir = FindProjectDir();
+                if (!File.Exists(Path.Combine(appDir, "src", "server.js")))
+                {
+                    MessageBox.Show(
+                        "No se encontraron los archivos del motor de Cands Optimizer en:\n" + appDir + "\n\nPor favor ejecuta Cands Optimizer desde su carpeta de instalación o mediante su acceso directo.",
+                        "Cands Optimizer - Error",
+                        MessageBoxButtons.OK,
+                        MessageBoxIcon.Error
+                    );
+                    return;
+                }
+
                 Directory.SetCurrentDirectory(appDir);
 
                 string nodePath = FindNode();
@@ -90,26 +101,48 @@ namespace CandsOptimizer
                     UseShellExecute = false
                 };
 
-                Process browserProcess = Process.Start(browserPsi);
-                if (browserProcess != null)
-                {
-                    browserProcess.WaitForExit();
-                }
-
-                // Shutdown background server when application window is closed
                 try
                 {
-                    if (serverProcess != null && !serverProcess.HasExited)
-                    {
-                        serverProcess.Kill();
-                    }
+                    Process.Start(browserPsi);
                 }
-                catch {}
+                catch (Exception ex)
+                {
+                    MessageBox.Show("Error abriendo la ventana de Cands Optimizer: " + ex.Message, "Error", MessageBoxButtons.OK, MessageBoxIcon.Error);
+                    try { serverProcess.Kill(); } catch {}
+                    return;
+                }
+
+                // Robust lifecycle: wait for the server process to complete
+                // The server process terminates automatically when the window is closed (via /api/shutdown beacon or 8s heartbeat timeout)
+                if (serverProcess != null)
+                {
+                    serverProcess.WaitForExit();
+                }
             }
             catch (Exception ex)
             {
                 MessageBox.Show("Error inesperado en Cands Optimizer: " + ex.ToString(), "Error", MessageBoxButtons.OK, MessageBoxIcon.Error);
             }
+        }
+
+        static string FindProjectDir()
+        {
+            string baseDir = AppDomain.CurrentDomain.BaseDirectory;
+            if (File.Exists(Path.Combine(baseDir, "src", "server.js"))) return baseDir;
+
+            string userDir = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
+            string knownProject = Path.Combine(userDir, "Projects", "nova-optimizer");
+            if (File.Exists(Path.Combine(knownProject, "src", "server.js"))) return knownProject;
+
+            try
+            {
+                DirectoryInfo parent = Directory.GetParent(baseDir);
+                if (parent != null && File.Exists(Path.Combine(parent.FullName, "src", "server.js")))
+                    return parent.FullName;
+            }
+            catch {}
+
+            return baseDir;
         }
 
         static string FindNode()

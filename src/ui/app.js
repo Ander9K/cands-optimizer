@@ -485,3 +485,14 @@ loadStatus();
 loadDiagnostics();
 loadCatalog();
 setInterval(loadStatus, 4000);
+
+// Keep-alive heartbeat & clean shutdown
+setInterval(() => {
+  fetch('/api/heartbeat').catch(() => {});
+}, 2500);
+
+window.addEventListener('beforeunload', () => {
+  try {
+    navigator.sendBeacon('/api/shutdown');
+  } catch {}
+});
