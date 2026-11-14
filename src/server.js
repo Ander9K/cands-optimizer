@@ -34,14 +34,15 @@ export async function createServer(options = {}) {
   if (options.enableWatchdog) {
     const startupTime = Date.now();
     watchdog = setInterval(() => {
-      if (Date.now() - startupTime < 15000) return; // 15s initial grace period
-      if (Date.now() - lastHeartbeat > 8000) {
+      if (Date.now() - startupTime < 30000) return; // 30s initial grace period
+      // 10 minutes timeout: allows background gaming without throttling disconnects
+      if (Date.now() - lastHeartbeat > 600000) {
         clearInterval(watchdog);
         server.close(() => {
           process.exit(0);
         });
       }
-    }, 2000);
+    }, 10000);
   }
 
   // Start game booster background loop
