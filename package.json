@@ -1,0 +1,14 @@
+{
+  "name": "nova-optimizer",
+  "version": "1.0.0",
+  "description": "Autonomous, fully-reversible Windows Optimization Suite",
+  "main": "src/server.js",
+  "type": "module",
+  "scripts": {
+    "test": "node --test tests/*.test.js",
+    "start": "node src/server.js"
+  },
+  "keywords": ["optimizer", "windows", "gaming", "latency"],
+  "author": "Nova Dev",
+  "license": "MIT"
+}
