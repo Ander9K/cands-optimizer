@@ -1,9 +1,9 @@
 @echo off
-title Nova Optimizer
+title Cands Optimizer
 cd /d "%~dp0"
 
 echo ========================================================
-echo               NOVA OPTIMIZER PRO
+echo               CANDS OPTIMIZER PRO
 echo      Suite Autonoma de Optimizacion y Rendimiento
 echo ========================================================
 echo.

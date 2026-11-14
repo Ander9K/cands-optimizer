@@ -1,7 +1,7 @@
 {
-  "name": "nova-optimizer",
+  "name": "cands-optimizer",
   "version": "1.0.0",
-  "description": "Autonomous, fully-reversible Windows Optimization Suite",
+  "description": "Cands Optimizer - Autonomous, fully-reversible Windows Optimization Suite",
   "main": "src/server.js",
   "type": "module",
   "scripts": {
@@ -9,6 +9,6 @@
     "start": "node src/server.js"
   },
   "keywords": ["optimizer", "windows", "gaming", "latency"],
-  "author": "Nova Dev",
+  "author": "Cands",
   "license": "MIT"
 }

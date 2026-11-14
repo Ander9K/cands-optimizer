@@ -280,18 +280,23 @@ export async function createServer(options = {}) {
 
 // CLI entry point
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
-  createServer().then(({ url, port }) => {
+  const cliPort = process.argv[2] ? parseInt(process.argv[2], 10) : 54321;
+  const cliToken = process.argv[3] || undefined;
+  const noAutoBrowser = Boolean(process.argv[3]);
+
+  createServer({ port: cliPort, token: cliToken }).then(({ url, port }) => {
     console.log(`====================================================`);
-    console.log(`   NOVA OPTIMIZER - Standalone Suite Active         `);
+    console.log(`   CANDS OPTIMIZER - Standalone Suite Active        `);
     console.log(`   URL: ${url}`);
     console.log(`   Listening on 127.0.0.1:${port} (Strict Loopback) `);
     console.log(`====================================================`);
 
-    // Auto-launch default browser on Windows
-    try {
-      import('node:child_process').then(({ exec }) => {
-        exec(`start "" "${url}"`);
-      });
-    } catch {}
+    if (!noAutoBrowser) {
+      try {
+        import('node:child_process').then(({ exec }) => {
+          exec(`start "" "${url}"`);
+        });
+      } catch {}
+    }
   });
 }
