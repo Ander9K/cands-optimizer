@@ -4,6 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <meta name="color-scheme" content="dark">
+  <meta name="theme-color" content="#101011">
   <title>Cands Optimizer</title>
   <link rel="stylesheet" href="style.css">
   <script>
@@ -11,6 +12,7 @@
   </script>
 </head>
 <body>
+  <button type="button" class="skip-link" id="skip-link">Saltar al contenido</button>
   <!-- Icon sprite: single stroke style (24x24, 1.75 stroke, round caps) -->
   <svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false">
     <defs>
@@ -49,6 +51,8 @@
       <symbol id="i-tick" viewBox="0 0 24 24"><path d="m5 12.5 4.5 4.5L19 7.5"/></symbol>
       <symbol id="i-refresh" viewBox="0 0 24 24"><path d="M20 11a8 8 0 1 0-2.3 5.7"/><path d="M20 4v7h-7"/></symbol>
       <symbol id="i-trash" viewBox="0 0 24 24"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v6M14 11v6"/></symbol>
+      <symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5"/><path d="m20 20-4.2-4.2"/></symbol>
+      <symbol id="i-shield" viewBox="0 0 24 24"><path d="M12 3 5 6v5.5c0 4.4 3 7.9 7 9.5 4-1.6 7-5.1 7-9.5V6z"/><path d="m9 12 2.2 2.2L15.5 10"/></symbol>
       <symbol id="i-brand" viewBox="0 0 48 40"><path d="M16 5h29l-4 8.5H20c-3 0-4.3 1.2-4.3 3.7v5.6c0 2.5 1.3 3.7 4.3 3.7h21l-4 8.5H16C9 35 5 31 5 24.5v-9C5 9 9 5 16 5z" fill="currentColor" stroke="none"/></symbol>
     </defs>
   </svg>
@@ -63,14 +67,26 @@
 
       <nav class="nav" aria-label="Secciones">
         <button class="nav-item" data-tab="dashboard" aria-current="page"><svg class="ic" aria-hidden="true"><use href="#i-home"/></svg><span>Inicio</span></button>
-        <button class="nav-item" data-tab="modes"><svg class="ic" aria-hidden="true"><use href="#i-zap"/></svg><span>Modos 1 clic</span></button>
-        <button class="nav-item" data-tab="catalog"><svg class="ic" aria-hidden="true"><use href="#i-sliders"/></svg><span>Catálogo de tweaks</span></button>
-        <button class="nav-item" data-tab="gamecenter"><svg class="ic" aria-hidden="true"><use href="#i-gamepad"/></svg><span>Centro de juegos</span></button>
-        <button class="nav-item" data-tab="cleaner"><svg class="ic" aria-hidden="true"><use href="#i-database"/></svg><span>Limpieza profunda</span></button>
-        <button class="nav-item" data-tab="network"><svg class="ic" aria-hidden="true"><use href="#i-wifi"/></svg><span>Red y DNS</span></button>
-        <button class="nav-item" data-tab="lab"><svg class="ic" aria-hidden="true"><use href="#i-flask"/></svg><span>Laboratorio A/B</span></button>
-        <button class="nav-item" data-tab="aim"><svg class="ic" aria-hidden="true"><use href="#i-crosshair"/></svg><span>Puntería y calentamiento</span></button>
-        <button class="nav-item" data-tab="history"><svg class="ic" aria-hidden="true"><use href="#i-history"/></svg><span>Historial y restaurar</span></button>
+
+        <div class="nav-group" role="group" aria-labelledby="ng-optimize">
+          <p class="nav-heading" id="ng-optimize">Optimizar</p>
+          <button class="nav-item" data-tab="modes"><svg class="ic" aria-hidden="true"><use href="#i-zap"/></svg><span>Modos 1 clic</span></button>
+          <button class="nav-item" data-tab="catalog"><svg class="ic" aria-hidden="true"><use href="#i-sliders"/></svg><span>Catálogo de tweaks</span></button>
+          <button class="nav-item" data-tab="gamecenter"><svg class="ic" aria-hidden="true"><use href="#i-gamepad"/></svg><span>Centro de juegos</span></button>
+          <button class="nav-item" data-tab="network"><svg class="ic" aria-hidden="true"><use href="#i-wifi"/></svg><span>Red y DNS</span></button>
+          <button class="nav-item" data-tab="cleaner"><svg class="ic" aria-hidden="true"><use href="#i-database"/></svg><span>Limpieza profunda</span></button>
+        </div>
+
+        <div class="nav-group" role="group" aria-labelledby="ng-analyze">
+          <p class="nav-heading" id="ng-analyze">Análisis</p>
+          <button class="nav-item" data-tab="lab"><svg class="ic" aria-hidden="true"><use href="#i-flask"/></svg><span>Laboratorio A/B</span></button>
+          <button class="nav-item" data-tab="aim"><svg class="ic" aria-hidden="true"><use href="#i-crosshair"/></svg><span>Puntería y calentamiento</span></button>
+        </div>
+
+        <div class="nav-group" role="group" aria-labelledby="ng-system">
+          <p class="nav-heading" id="ng-system">Sistema</p>
+          <button class="nav-item" data-tab="history"><svg class="ic" aria-hidden="true"><use href="#i-history"/></svg><span>Historial y restaurar</span></button>
+        </div>
       </nav>
     </aside>
 
@@ -81,13 +97,27 @@
           <span>Cands Optimizer</span><span class="sep" aria-hidden="true">/</span><strong id="crumb-current">Inicio</strong>
         </nav>
 
-        <div class="dropdown" id="mode-dropdown">
-          <button class="btn btn-outline" id="mode-trigger" aria-haspopup="menu" aria-expanded="false" aria-controls="mode-menu">
-            <svg class="ic" aria-hidden="true"><use href="#i-layers"/></svg>
-            <span id="mode-label">Modo estándar</span>
-            <svg class="ic ic-sm" aria-hidden="true"><use href="#i-chevron-down"/></svg>
+        <div class="topbar-right">
+          <div class="status-pills" role="status" aria-label="Estado de la aplicación">
+            <span class="status-pill ok" id="pill-admin" hidden><svg class="ic ic-sm" aria-hidden="true"><use href="#i-shield"/></svg><span>Administrador</span></span>
+            <span class="status-pill warn" id="pill-noadmin" hidden title="Sin permisos de administrador, los ajustes de HKLM, servicios y arranque fallan. Cierra la app y ábrela como administrador."><svg class="ic ic-sm" aria-hidden="true"><use href="#i-alert"/></svg><span>Sin administrador</span></span>
+            <span class="status-pill" id="pill-games" hidden><svg class="ic ic-sm" aria-hidden="true"><use href="#i-gamepad"/></svg><span id="pill-games-text"></span></span>
+          </div>
+
+          <button class="search-trigger" id="palette-open" type="button" aria-haspopup="dialog" aria-keyshortcuts="Control+K" aria-label="Buscar secciones y ajustes (Ctrl K)">
+            <svg class="ic ic-sm" aria-hidden="true"><use href="#i-search"/></svg>
+            <span class="search-text">Buscar…</span>
+            <kbd aria-hidden="true">Ctrl K</kbd>
           </button>
-          <div class="menu" id="mode-menu" role="menu" hidden></div>
+
+          <div class="dropdown" id="mode-dropdown">
+            <button class="btn btn-outline" id="mode-trigger" aria-haspopup="menu" aria-expanded="false" aria-controls="mode-menu">
+              <svg class="ic" aria-hidden="true"><use href="#i-layers"/></svg>
+              <span id="mode-label">Modo estándar</span>
+              <svg class="ic ic-sm" aria-hidden="true"><use href="#i-chevron-down"/></svg>
+            </button>
+            <div class="menu" id="mode-menu" role="menu" hidden></div>
+          </div>
         </div>
       </header>
 
@@ -161,11 +191,15 @@
         <section id="view-catalog" class="view" hidden aria-labelledby="h-catalog">
           <h1 id="h-catalog">Catálogo de tweaks</h1>
           <p class="lead">Ajustes de Windows agrupados por categoría. Cada cambio guarda el valor anterior para poder deshacerlo.</p>
-          <div class="field">
-            <label for="catalog-search" class="sr-only">Buscar ajuste</label>
-            <input type="search" id="catalog-search" class="input" placeholder="Buscar por nombre o descripción" autocomplete="off">
+          <div class="toolbar">
+            <div class="field grow">
+              <label for="catalog-search" class="sr-only">Buscar ajuste</label>
+              <input type="search" id="catalog-search" class="input" placeholder="Buscar por nombre o descripción" autocomplete="off" spellcheck="false">
+            </div>
+            <label class="check-chip"><input type="checkbox" id="catalog-only-active"><span>Solo activos</span></label>
           </div>
           <div class="pills" id="category-pills" role="group" aria-label="Categorías"></div>
+          <p class="muted result-count" id="catalog-count" role="status"></p>
           <div class="list" id="tweaks-container"></div>
         </section>
 
@@ -227,18 +261,23 @@
           <div class="card">
             <div class="row-between wrap">
               <div class="row">
-                <button class="btn btn-outline" id="btn-scan-cleaner">Analizar espacio</button>
-                <button class="btn btn-light" id="btn-run-cleaner">Limpiar seleccionados</button>
+                <button class="btn btn-light" id="btn-scan-cleaner">Analizar espacio</button>
+                <button class="btn btn-outline" id="btn-run-cleaner" disabled>Limpiar seleccionados</button>
               </div>
               <span class="badge" id="cleaner-total-space">Sin analizar</span>
             </div>
-            <div class="row mt">
+            <div class="row mt" id="cleaner-filters" hidden>
               <button class="btn btn-ghost btn-sm" id="btn-select-all-cleaner">Todo</button>
               <button class="btn btn-ghost btn-sm" id="btn-select-shaders-cleaner">Solo shaders</button>
               <button class="btn btn-ghost btn-sm" id="btn-select-temp-cleaner">Solo temporales</button>
             </div>
           </div>
-          <div class="list" id="cleaner-targets-container"></div>
+          <div class="list" id="cleaner-targets-container" aria-live="polite"></div>
+          <div class="empty-state" id="cleaner-empty">
+            <svg class="ic" aria-hidden="true"><use href="#i-database"/></svg>
+            <p><strong>Empieza analizando el espacio</strong></p>
+            <p class="muted">Cands Optimizer busca cachés y temporales, te muestra cuánto ocupa cada uno y tú eliges qué borrar. No se elimina nada hasta que lo confirmes.</p>
+          </div>
         </section>
 
         <!-- RED -->
@@ -368,19 +407,21 @@
 
               <div class="card">
                 <h3 class="card-title">Conversor de sensibilidad</h3>
-                <div class="form-grid">
-                  <div class="field"><label for="sens-from-game">Juego origen</label>
-                    <select id="sens-from-game" class="input">
-                      <option value="cs2">CS2 / CS:GO</option><option value="valorant">VALORANT</option><option value="apex">Apex Legends</option><option value="overwatch">Overwatch 2</option><option value="fortnite">Fortnite</option><option value="cod">Call of Duty</option>
-                    </select></div>
-                  <div class="field"><label for="sens-to-game">Juego destino</label>
-                    <select id="sens-to-game" class="input">
-                      <option value="valorant">VALORANT</option><option value="cs2">CS2 / CS:GO</option><option value="apex">Apex Legends</option><option value="overwatch">Overwatch 2</option><option value="fortnite">Fortnite</option><option value="cod">Call of Duty</option>
-                    </select></div>
-                  <div class="field"><label for="sens-value">Sensibilidad</label><input type="number" step="0.01" min="0.01" id="sens-value" class="input" value="1.0"></div>
-                  <div class="field"><label for="sens-dpi">DPI</label><input type="number" min="100" id="sens-dpi" class="input" value="800"></div>
-                </div>
-                <button class="btn btn-outline" id="btn-convert-sens">Calcular</button>
+                <form class="stack-form" id="sens-form">
+                  <div class="form-grid">
+                    <div class="field"><label for="sens-from-game">Juego origen</label>
+                      <select id="sens-from-game" class="input">
+                        <option value="cs2">CS2 / CS:GO</option><option value="valorant">VALORANT</option><option value="apex">Apex Legends</option><option value="overwatch">Overwatch 2</option><option value="fortnite">Fortnite</option><option value="cod">Call of Duty</option>
+                      </select></div>
+                    <div class="field"><label for="sens-to-game">Juego destino</label>
+                      <select id="sens-to-game" class="input">
+                        <option value="valorant">VALORANT</option><option value="cs2">CS2 / CS:GO</option><option value="apex">Apex Legends</option><option value="overwatch">Overwatch 2</option><option value="fortnite">Fortnite</option><option value="cod">Call of Duty</option>
+                      </select></div>
+                    <div class="field"><label for="sens-value">Sensibilidad</label><input type="number" step="0.01" min="0.01" id="sens-value" class="input" value="1.0" inputmode="decimal"></div>
+                    <div class="field"><label for="sens-dpi">DPI</label><input type="number" min="100" id="sens-dpi" class="input" value="800" inputmode="numeric"></div>
+                  </div>
+                  <button type="submit" class="btn btn-outline" id="btn-convert-sens">Calcular</button>
+                </form>
                 <p class="mono mt" aria-live="polite">Equivalente: <strong id="sens-res-val">–</strong> · 360°: <strong id="sens-res-cm">–</strong></p>
               </div>
             </div>
@@ -412,6 +453,18 @@
       </div>
     </div>
   </div>
+
+  <!-- Command palette -->
+  <dialog id="palette" class="palette" aria-label="Buscar secciones y ajustes">
+    <div class="palette-box">
+      <div class="palette-input">
+        <svg class="ic" aria-hidden="true"><use href="#i-search"/></svg>
+        <input id="palette-input" type="text" role="combobox" aria-expanded="true" aria-controls="palette-list" aria-autocomplete="list" aria-label="Buscar secciones y ajustes" placeholder="Buscar secciones y ajustes…" autocomplete="off" spellcheck="false">
+      </div>
+      <ul id="palette-list" role="listbox" aria-label="Resultados"></ul>
+      <p class="palette-foot" id="palette-status" role="status"></p>
+    </div>
+  </dialog>
 
   <div id="toast-container" role="status" aria-live="polite"></div>
 

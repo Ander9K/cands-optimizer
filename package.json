@@ -2,13 +2,24 @@
   "name": "cands-optimizer",
   "version": "1.0.0",
   "description": "Cands Optimizer - Autonomous, fully-reversible Windows Optimization Suite",
-  "main": "src/server.js",
+  "main": "electron/main.mjs",
   "type": "module",
   "scripts": {
     "test": "node --test tests/*.test.js",
-    "start": "node src/server.js"
+    "start": "electron .",
+    "server": "node src/server.js",
+    "package": "node scripts/package.mjs"
   },
-  "keywords": ["optimizer", "windows", "gaming", "latency"],
+  "keywords": [
+    "optimizer",
+    "windows",
+    "gaming",
+    "latency"
+  ],
   "author": "Cands",
-  "license": "MIT"
+  "license": "MIT",
+  "devDependencies": {
+    "@electron/packager": "^20.3.0",
+    "electron": "^45.3.2"
+  }
 }

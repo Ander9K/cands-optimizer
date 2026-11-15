@@ -85,6 +85,10 @@ const TABS = {
   history: 'Historial y restaurar'
 };
 const MODE_ICON = { gaming: 'gamepad', competitive: 'crosshair', ultimate: 'rocket', work: 'briefcase', battery: 'battery' };
+const TAB_ICON = {
+  dashboard: 'home', modes: 'zap', catalog: 'sliders', gamecenter: 'gamepad', cleaner: 'database',
+  network: 'wifi', lab: 'flask', aim: 'crosshair', history: 'history'
+};
 
 let currentTab = 'dashboard';
 let profiles = [];
@@ -93,9 +97,18 @@ let allTweaks = [];
 let currentCategory = 'all';
 let searchQuery = '';
 let labBefore = null;
+let onlyActive = false;
 
 /* ---------- navigation ---------- */
-function navigate(tab) {
+// Keyboard and screen-reader users land on the page title after every navigation.
+function focusHeading(tab) {
+  const h = $(`#view-${tab} h1`);
+  if (!h) return;
+  h.tabIndex = -1;
+  h.focus({ preventScroll: true });
+}
+
+function navigate(tab, { focus = true } = {}) {
   if (!TABS[tab]) return;
   if (currentTab === 'aim' && tab !== 'aim') endAim(false);
   if (currentTab === 'network' && tab !== 'network') netRun.stop = true;
@@ -107,16 +120,16 @@ function navigate(tab) {
     else b.removeAttribute('aria-current');
   });
   $('#crumb-current').textContent = TABS[tab];
+  document.title = `${TABS[tab]} · Cands Optimizer`;
   if (location.hash !== `#${tab}`) history.replaceState(null, '', `#${tab}`);
-  const content = $('#content');
-  content.scrollTop = 0;
-  content.focus({ preventScroll: true });
+  $('#content').scrollTop = 0;
+  if (focus) focusHeading(tab);
 
   if (tab === 'dashboard') { loadStatus(); loadDiagnostics(); }
   if (tab === 'modes') renderModes();
   if (tab === 'catalog') loadCatalog();
   if (tab === 'gamecenter') loadGameCenter();
-  if (tab === 'cleaner') $('#cleaner-targets-container').innerHTML = '';
+  if (tab === 'cleaner') resetCleaner();
   if (tab === 'network') loadNetTargets();
   if (tab === 'history') loadHistory();
 }
@@ -141,7 +154,16 @@ async function loadStatus() {
   currentModeId = s.currentMode ? s.currentMode.id : null;
   $('#stat-tweaks').textContent = `${s.appliedCount} de ${s.catalogCount}`;
   $('#stat-timer').textContent = s.timerBoosted ? '0.5 ms' : '1.0 ms';
+  const games = s.activeGames || 0;
+  $('#pill-games').hidden = games === 0;
+  $('#pill-games-text').textContent = `${games} juego${games === 1 ? '' : 's'} optimizado${games === 1 ? '' : 's'}`;
   updateModeLabel();
+}
+
+async function loadSystem() {
+  const s = await api('/api/system');
+  $('#pill-admin').hidden = s.isAdmin !== true;
+  $('#pill-noadmin').hidden = s.isAdmin !== false;
 }
 
 const RING_C = 326.7;
@@ -218,7 +240,7 @@ async function loadProfiles() {
 function updateModeLabel() {
   const p = profiles.find((x) => x.id === currentModeId);
   $('#mode-label').textContent = p ? `Modo ${p.name}` : 'Modo estándar';
-  buildModeMenu();
+  if (modeMenu.hidden) buildModeMenu(); // never rebuild under the user's focus
 }
 
 async function applyProfile(p, btn) {
@@ -269,6 +291,7 @@ function renderModes() {
       <button class="btn ${active ? 'btn-outline' : 'btn-light'}" ${active ? 'disabled' : ''}>${active ? 'Modo actual' : 'Activar'}</button>`;
     if (!active) {
       const btn = $('button', card);
+      btn.setAttribute('aria-label', `Activar modo ${p.name}`);
       btn.addEventListener('click', () => applyProfile(p, btn));
     }
     box.appendChild(card);
@@ -319,6 +342,7 @@ document.addEventListener('click', (e) => {
 async function loadCatalog() {
   const data = await api('/api/catalog');
   allTweaks = data.catalog || [];
+  $('#catalog-search').value = searchQuery;
   const cats = ['all', ...Array.from(new Set(allTweaks.map((t) => t.sec))).filter(Boolean)];
   const pills = $('#category-pills');
   pills.innerHTML = '';
@@ -338,14 +362,36 @@ async function loadCatalog() {
   renderCatalog();
 }
 
+function catalogCountText(shown) {
+  const active = allTweaks.filter((t) => t.isApplied).length;
+  return `${shown} de ${allTweaks.length} ajustes · ${active} activos`;
+}
+
+function resetCatalogFilters() {
+  searchQuery = '';
+  currentCategory = 'all';
+  onlyActive = false;
+  $('#catalog-only-active').checked = false;
+  loadCatalog().then(() => $('#catalog-search').focus());
+}
+
 function renderCatalog() {
   const box = $('#tweaks-container');
   const q = searchQuery.toLowerCase();
   const rows = allTweaks.filter((t) =>
     (currentCategory === 'all' || t.sec === currentCategory) &&
+    (!onlyActive || t.isApplied) &&
     (!q || t.title.toLowerCase().includes(q) || (t.desc || '').toLowerCase().includes(q)));
+  $('#catalog-count').textContent = catalogCountText(rows.length);
 
-  if (!rows.length) { box.innerHTML = '<div class="empty">No hay ajustes que coincidan.</div>'; return; }
+  if (!rows.length) {
+    const nothingActive = onlyActive && !q && currentCategory === 'all';
+    const title = nothingActive ? 'Todavía no has activado ningún ajuste' : 'Ningún ajuste coincide';
+    const hint = nothingActive ? 'Activa ajustes desde esta lista o aplica un modo 1 clic.' : 'Prueba con otra palabra o quita los filtros.';
+    box.innerHTML = `<div class="empty-state">${icon('search')}<p><strong>${title}</strong></p><p class="muted">${hint}</p><button class="btn btn-outline btn-sm" id="catalog-reset">Quitar filtros</button></div>`;
+    $('#catalog-reset').addEventListener('click', resetCatalogFilters);
+    return;
+  }
   box.innerHTML = '';
   rows.forEach((t) => {
     const row = document.createElement('div');
@@ -369,6 +415,7 @@ function renderCatalog() {
       input.disabled = false;
       if (res.success) {
         t.isApplied = want;
+        $('#catalog-count').textContent = catalogCountText(rows.length);
         showToast(want ? 'Ajuste aplicado' : 'Ajuste revertido', t.title, want ? 'success' : 'info');
       } else {
         input.checked = !want;
@@ -381,6 +428,7 @@ function renderCatalog() {
 }
 
 $('#catalog-search').addEventListener('input', (e) => { searchQuery = e.target.value.trim(); renderCatalog(); });
+$('#catalog-only-active').addEventListener('change', (e) => { onlyActive = e.target.checked; renderCatalog(); });
 
 /* ---------- game center ---------- */
 function agoText(ts) {
@@ -502,6 +550,27 @@ $('#game-file').addEventListener('change', (e) => {
 /* ---------- cleaner ---------- */
 const SHADER_IDS = ['dx_cache', 'nvidia_cache', 'amd_cache'];
 const TEMP_IDS = ['user_temp', 'windows_temp', 'crash_dumps'];
+const cleanerChecks = () => $$('#cleaner-targets-container input[type="checkbox"]');
+
+function resetCleaner() {
+  $('#cleaner-targets-container').innerHTML = '';
+  $('#cleaner-empty').hidden = false;
+  $('#cleaner-filters').hidden = true;
+  $('#cleaner-total-space').textContent = 'Sin analizar';
+  $('#btn-scan-cleaner').className = 'btn btn-light';
+  const run = $('#btn-run-cleaner');
+  run.className = 'btn btn-outline';
+  run.disabled = true;
+  run.textContent = 'Limpiar seleccionados';
+}
+
+function updateCleanerSelection() {
+  const checked = cleanerChecks().filter((c) => c.checked);
+  const mb = checked.reduce((sum, c) => sum + Number(c.dataset.mb || 0), 0);
+  const run = $('#btn-run-cleaner');
+  run.disabled = checked.length === 0;
+  run.textContent = checked.length ? `Limpiar ${Math.round(mb * 10) / 10} MB` : 'Limpiar seleccionados';
+}
 
 $('#btn-scan-cleaner').addEventListener('click', async () => {
   const btn = $('#btn-scan-cleaner');
@@ -510,9 +579,10 @@ $('#btn-scan-cleaner').addEventListener('click', async () => {
   btn.disabled = false; btn.textContent = 'Analizar espacio';
   if (!data.targets) { showToast('No se pudo analizar', data.error || 'Error desconocido', 'error'); return; }
 
+  $('#cleaner-empty').hidden = true;
   $('#cleaner-total-space').textContent = `${data.totalMb} MB encontrados`;
   const box = $('#cleaner-targets-container');
-  box.innerHTML = '';
+  box.innerHTML = data.targets.length ? '' : '<p class="empty-text">No se encontró nada que limpiar. Tu equipo ya está al día.</p>';
   data.targets.forEach((t) => {
     const row = document.createElement('div');
     row.className = 'item';
@@ -521,29 +591,46 @@ $('#btn-scan-cleaner').addEventListener('click', async () => {
         <div class="item-title">${escapeHtml(t.name)}<span class="badge">${escapeHtml(t.mb)} MB · ${t.files} archivos</span></div>
         <div class="item-desc">${escapeHtml(t.desc)}</div>
       </div>
-      <label class="switch"><input type="checkbox" role="switch" aria-label="${escapeHtml(t.name)}" checked data-target-id="${escapeHtml(t.id)}"><span class="track"></span></label>`;
+      <label class="switch"><input type="checkbox" role="switch" aria-label="${escapeHtml(t.name)}" checked data-target-id="${escapeHtml(t.id)}" data-mb="${escapeHtml(t.mb)}"><span class="track"></span></label>`;
     box.appendChild(row);
   });
+  $('#cleaner-filters').hidden = data.targets.length === 0;
+  $('#btn-scan-cleaner').className = 'btn btn-outline';
+  $('#btn-run-cleaner').className = 'btn btn-light';
+  updateCleanerSelection();
 });
 
 function selectCleaner(pred) {
-  $$('#cleaner-targets-container input[type="checkbox"]').forEach((c) => { c.checked = pred(c.dataset.targetId); });
+  cleanerChecks().forEach((c) => { c.checked = pred(c.dataset.targetId); });
+  updateCleanerSelection();
 }
+$('#cleaner-targets-container').addEventListener('change', updateCleanerSelection);
 $('#btn-select-all-cleaner').addEventListener('click', () => selectCleaner(() => true));
 $('#btn-select-shaders-cleaner').addEventListener('click', () => selectCleaner((id) => SHADER_IDS.includes(id)));
 $('#btn-select-temp-cleaner').addEventListener('click', () => selectCleaner((id) => TEMP_IDS.includes(id)));
 
-$('#btn-run-cleaner').addEventListener('click', async () => {
-  const ids = $$('#cleaner-targets-container input:checked').map((c) => c.dataset.targetId);
-  if (!ids.length) { showToast('Nada seleccionado', 'Analiza el espacio y marca qué limpiar.', 'warning'); return; }
-  const btn = $('#btn-run-cleaner');
-  btn.disabled = true; btn.textContent = 'Limpiando…';
-  const res = await api('/api/cleaner/clean', 'POST', { targetIds: ids });
-  btn.disabled = false; btn.textContent = 'Limpiar seleccionados';
-  if (!res.success) { showToast('No se pudo limpiar', res.error || 'Error desconocido', 'error'); return; }
-  const skipped = res.inUseFiles ? ` ${res.inUseFiles} en uso omitidos.` : '';
-  showToast('Limpieza completada', `${res.freedMb} MB liberados.${skipped}`, 'success');
-  $('#btn-scan-cleaner').click();
+$('#btn-run-cleaner').addEventListener('click', () => {
+  const checked = cleanerChecks().filter((c) => c.checked);
+  if (!checked.length) return;
+  const mb = Math.round(checked.reduce((sum, c) => sum + Number(c.dataset.mb || 0), 0) * 10) / 10;
+  const n = checked.length;
+  showConfirm(
+    'Limpiar archivos',
+    `Se eliminarán unos ${mb} MB de ${n} ${n === 1 ? 'ubicación' : 'ubicaciones'}. Los archivos en uso se omiten. Esta acción no se puede deshacer.`,
+    async () => {
+      const btn = $('#btn-run-cleaner');
+      btn.disabled = true; btn.textContent = 'Limpiando…';
+      const res = await api('/api/cleaner/clean', 'POST', { targetIds: checked.map((c) => c.dataset.targetId) });
+      if (!res.success) {
+        showToast('No se pudo limpiar', res.error || 'Error desconocido', 'error');
+        updateCleanerSelection();
+        return;
+      }
+      const skipped = res.inUseFiles ? ` ${res.inUseFiles} en uso omitidos.` : '';
+      showToast('Limpieza completada', `${res.freedMb} MB liberados.${skipped}`, 'success');
+      $('#btn-scan-cleaner').click();
+    }
+  );
 });
 
 /* ---------- network ---------- */
@@ -762,7 +849,8 @@ $('#btn-lab-measure-after').addEventListener('click', async () => {
 });
 
 /* ---------- aim: sensitivity converter ---------- */
-$('#btn-convert-sens').addEventListener('click', async () => {
+$('#sens-form').addEventListener('submit', async (e) => {
+  e.preventDefault();
   const res = await api('/api/aim/convert', 'POST', {
     fromGame: $('#sens-from-game').value, toGame: $('#sens-to-game').value,
     sens: $('#sens-value').value, dpi: $('#sens-dpi').value
@@ -879,7 +967,8 @@ async function loadHistory() {
   allTweaks = data.catalog || allTweaks;
   const applied = allTweaks.filter((t) => t.isApplied);
   const box = $('#history-log-container');
-  if (!applied.length) { box.innerHTML = '<div class="empty">No hay ajustes aplicados. Windows está como lo dejó el fabricante.</div>'; return; }
+  $('#btn-full-restore').disabled = applied.length === 0;
+  if (!applied.length) { box.innerHTML = '<div class="empty-state">' + icon('history') + '<p><strong>No hay ajustes aplicados</strong></p><p class="muted">Windows está como lo dejó el fabricante.</p></div>'; return; }
   box.innerHTML = '';
   applied.forEach((t) => {
     const row = document.createElement('div');
@@ -889,12 +978,19 @@ async function loadHistory() {
         <div class="item-title">${escapeHtml(t.title)}<span class="badge">${escapeHtml(catLabel(t.sec))}</span>${t.restart === 'reboot' ? '<span class="badge warn">Reinicio</span>' : ''}</div>
         <div class="item-desc">${escapeHtml(t.desc)}</div>
       </div>
-      <button class="btn btn-outline btn-sm">${icon('undo', 'ic-sm')}Deshacer</button>`;
+      <button class="btn btn-outline btn-sm" aria-label="Deshacer ${escapeHtml(t.title)}">${icon('undo', 'ic-sm')}Deshacer</button>`;
     $('button', row).addEventListener('click', async (e) => {
-      e.currentTarget.disabled = true;
+      const btn = e.currentTarget;
+      const index = $$('button', box).indexOf(btn);
+      btn.disabled = true;
       const res = await api('/api/tweak/revert', 'POST', { tweakId: t.id });
-      if (res.success) { showToast('Ajuste revertido', t.title, 'info'); loadHistory(); loadStatus(); }
-      else { e.currentTarget.disabled = false; showToast('No se pudo revertir', res.error || 'Error desconocido', 'error'); }
+      if (!res.success) { btn.disabled = false; showToast('No se pudo revertir', res.error || 'Error desconocido', 'error'); return; }
+      showToast('Ajuste revertido', t.title, 'info');
+      loadStatus();
+      await loadHistory();
+      // The focused row is gone: land on its neighbour instead of <body>.
+      const left = $$('button', box);
+      (left[Math.min(index, left.length - 1)] || $('#h-history')).focus();
     });
     box.appendChild(row);
   });
@@ -902,12 +998,97 @@ async function loadHistory() {
 
 $('#btn-full-restore').addEventListener('click', restoreDefaults);
 
+/* ---------- command palette (Ctrl+K) ---------- */
+const pal = { dialog: $('#palette'), input: $('#palette-input'), list: $('#palette-list'), status: $('#palette-status'), results: [], index: 0 };
+const plain = (s) => String(s || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+
+function showTweak(t) {
+  searchQuery = t.title;
+  currentCategory = 'all';
+  onlyActive = false;
+  $('#catalog-only-active').checked = false;
+  navigate('catalog');
+}
+
+function paletteResults(query) {
+  const q = plain(query.trim());
+  const pages = Object.entries(TABS)
+    .filter(([, label]) => !q || plain(label).includes(q))
+    .map(([id, label]) => ({ kind: 'Sección', icon: TAB_ICON[id], label, run: () => navigate(id) }));
+  // Title matches first; description-only matches fill the rest.
+  const byTitle = q ? allTweaks.filter((t) => plain(t.title).includes(q)) : [];
+  const byDesc = q ? allTweaks.filter((t) => !plain(t.title).includes(q) && plain(t.desc).includes(q)) : [];
+  const tweaks = [...byTitle, ...byDesc].slice(0, 30)
+    .map((t) => ({ kind: catLabel(t.sec), icon: 'sliders', label: t.title, run: () => showTweak(t) }));
+  return [...pages, ...tweaks];
+}
+
+function selectPalette(i) {
+  pal.index = i;
+  $$('li', pal.list).forEach((li, n) => li.setAttribute('aria-selected', String(n === i)));
+  pal.input.setAttribute('aria-activedescendant', pal.results.length ? `pal-${i}` : '');
+  $(`#pal-${i}`, pal.list)?.scrollIntoView({ block: 'nearest' });
+}
+
+function renderPalette() {
+  const raw = pal.input.value.trim();
+  pal.results = paletteResults(raw);
+  pal.list.innerHTML = pal.results.map((r, i) =>
+    `<li role="option" id="pal-${i}" aria-selected="false" data-i="${i}">${icon(r.icon)}<span class="opt-main">${escapeHtml(r.label)}</span><span class="opt-kind">${escapeHtml(r.kind)}</span></li>`).join('');
+  selectPalette(0);
+  const n = pal.results.length;
+  pal.status.textContent = n
+    ? `${n} resultado${n === 1 ? '' : 's'}. Usa las flechas y pulsa Intro para abrir.`
+    : `Sin resultados para «${raw}». Prueba con el nombre de una sección o de un ajuste.`;
+}
+
+function runPalette(i) {
+  const r = pal.results[i];
+  if (!r) return;
+  pal.dialog.close(); // returns focus to the trigger first, then the action moves it to the page title
+  r.run();
+}
+
+async function openPalette() {
+  if (pal.dialog.open) return;
+  pal.input.value = '';
+  pal.dialog.showModal();
+  renderPalette();
+  if (!allTweaks.length) {
+    const data = await api('/api/catalog');
+    allTweaks = data.catalog || [];
+    if (pal.dialog.open && pal.input.value) renderPalette();
+  }
+}
+
+pal.input.addEventListener('input', renderPalette);
+pal.input.addEventListener('keydown', (e) => {
+  const n = pal.results.length;
+  if (e.key === 'ArrowDown') { e.preventDefault(); if (n) selectPalette((pal.index + 1) % n); }
+  else if (e.key === 'ArrowUp') { e.preventDefault(); if (n) selectPalette((pal.index - 1 + n) % n); }
+  else if (e.key === 'Enter') { e.preventDefault(); runPalette(pal.index); }
+});
+pal.list.addEventListener('click', (e) => {
+  const li = e.target.closest('li[data-i]');
+  if (li) runPalette(Number(li.dataset.i));
+});
+pal.dialog.addEventListener('click', (e) => { if (e.target === pal.dialog) pal.dialog.close(); }); // backdrop
+$('#palette-open').addEventListener('click', openPalette);
+document.addEventListener('keydown', (e) => {
+  if (!(e.ctrlKey || e.metaKey) || e.shiftKey || e.altKey || e.key.toLowerCase() !== 'k') return;
+  e.preventDefault();
+  if (!$('#confirm-modal').hidden) return;
+  if (pal.dialog.open) pal.dialog.close(); else openPalette();
+});
+$('#skip-link').addEventListener('click', () => focusHeading(currentTab));
+
 /* ---------- boot ---------- */
 setInterval(() => { fetch('/api/heartbeat').catch(() => {}); }, 2500);
-setInterval(() => { if (!document.hidden && currentTab === 'dashboard') loadStatus(); }, 4000);
+setInterval(() => { if (!document.hidden) loadStatus(); }, 5000);
 
 (async function init() {
   await loadProfiles();
+  loadSystem();
   const fromHash = location.hash.slice(1);
-  navigate(TABS[fromHash] ? fromHash : 'dashboard');
+  navigate(TABS[fromHash] ? fromHash : 'dashboard', { focus: false });
 })();

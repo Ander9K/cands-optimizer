@@ -13,6 +13,7 @@ import { NetworkEngine, summarizeLatency } from './engine/network.js';
 import { DiagnosticsScanner } from './engine/diagnostics.js';
 import { LabEngine } from './engine/lab.js';
 import { AimTools } from './engine/aim-tools.js';
+import { isElevated } from './engine/system.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -29,6 +30,8 @@ export async function createServer(options = {}) {
   const diagnostics = options.diagnostics || new DiagnosticsScanner();
   const lab = new LabEngine();
   const aim = new AimTools();
+  let elevatedProbe;
+  const getElevated = () => (elevatedProbe ||= (options.isElevated || isElevated)());
   let lastHeartbeat = Date.now();
   let watchdog = null;
   if (options.enableWatchdog) {
@@ -142,6 +145,11 @@ export async function createServer(options = {}) {
           activeGames: gameBooster.getActiveGameCount(),
           timerBoosted: gameBooster.isTimerBoosted
         });
+        return;
+      }
+
+      if (pathname === '/api/system' && method === 'GET') {
+        sendJson(200, { isAdmin: await getElevated() });
         return;
       }
 
@@ -405,7 +413,14 @@ export async function createServer(options = {}) {
         server,
         port: actualPort,
         token,
-        url: `http://127.0.0.1:${actualPort}/?token=${token}`
+        url: `http://127.0.0.1:${actualPort}/?token=${token}`,
+        // Releases everything the app changed (game timer) and stops listening.
+        close: () => new Promise((done) => {
+          clearInterval(watchdog);
+          gameBooster.stop();
+          server.close(() => done());
+          server.closeAllConnections?.();
+        })
       });
     });
   });

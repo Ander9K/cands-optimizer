@@ -46,7 +46,8 @@ describe('Server REST API & Security Shield', () => {
       disableBooster: true,
       gameBooster: new GameBooster({ processApi: mockProcessApi }),
       network: fakeNetwork,
-      diagnostics: mockDiagnostics
+      diagnostics: mockDiagnostics,
+      isElevated: async () => true
     });
     serverInstance = s.server;
     port = s.port;
@@ -65,6 +66,11 @@ describe('Server REST API & Security Shield', () => {
     const data = await res.json();
     assert.strictEqual(data.status, 'online');
     assert.ok(data.catalogCount >= 195);
+  });
+
+  test('GET /api/system reports whether the app runs as administrator', async () => {
+    const data = await (await fetch(`${baseUrl}/api/system`)).json();
+    assert.deepEqual(data, { isAdmin: true });
   });
 
   test('rejects mutation requests without valid X-Auth-Token header (CSRF prevention)', async () => {
