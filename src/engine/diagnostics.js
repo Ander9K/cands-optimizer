@@ -32,10 +32,10 @@ async function defaultWmiSource() {
 
   // Fallback if WMI fails or on non-Windows
   return {
-    cpu: { name: os.cpus()[0]?.model || 'Generic CPU', cores: Math.max(1, Math.floor(os.cpus().length / 2)), threads: os.cpus().length },
-    gpus: [{ name: 'Default Graphics', driverVersion: '1.0', vendor: 'Unknown' }],
-    memory: [{ capacityGB: Math.round(os.totalmem() / (1024 * 1024 * 1024)), speed: 3200 }],
-    disks: [{ model: 'System Drive', mediaType: 'SSD', sizeGB: 512, freeGB: 120 }],
+    cpu: { name: os.cpus()[0]?.model || null, cores: null, threads: os.cpus().length },
+    gpus: [],
+    memory: [],
+    disks: [],
     battery: null
   };
 }
@@ -91,13 +91,15 @@ export class DiagnosticsScanner {
     if (this._cachedHw) return this._cachedHw;
     const wmi = await this.wmiSource();
     const memSticks = Array.isArray(wmi.memory) ? wmi.memory : (wmi.memory ? [wmi.memory] : []);
-    const totalRamGB = memSticks.reduce((acc, stick) => acc + (stick.capacityGB || 0), 0);
+    const totalRamGB = memSticks.length
+      ? memSticks.reduce((acc, stick) => acc + (stick.capacityGB || 0), 0)
+      : Math.round(os.totalmem() / (1024 ** 3));
     const isDualChannel = memSticks.length >= 2;
     const isLaptop = Boolean(wmi.battery);
-    const primaryGpu = (wmi.gpus && wmi.gpus[0]) || { name: 'Unknown GPU', vendor: 'Unknown' };
+    const primaryGpu = (wmi.gpus && wmi.gpus[0]) || null;
 
     const recommendations = [];
-    if (!isDualChannel) {
+    if (memSticks.length === 1) {
       recommendations.push('Memoria en canal simple (1 módulo). Instalar un segundo módulo de RAM activará doble canal y mejorará sustancialmente los FPS mínimos.');
     }
     if (isLaptop) {
@@ -111,7 +113,7 @@ export class DiagnosticsScanner {
       totalRamGB,
       ramSticks: memSticks.length,
       isDualChannel,
-      ramChannels: isDualChannel ? `Dual Channel (${memSticks.length} módulos)` : 'Single Channel (1 módulo)',
+      ramChannels: !memSticks.length ? 'No disponible' : isDualChannel ? `Dual Channel (${memSticks.length} módulos)` : 'Single Channel (1 módulo)',
       isLaptop,
       disks: wmi.disks || [],
       recommendations

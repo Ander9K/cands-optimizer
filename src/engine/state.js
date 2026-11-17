@@ -51,9 +51,11 @@ export class StateManager {
       if (!fs.existsSync(dir)) {
         fs.mkdirSync(dir, { recursive: true });
       }
-      fs.writeFileSync(this.filePath, JSON.stringify(this.state, null, 2), 'utf8');
+      const pendingPath = `${this.filePath}.${process.pid}.tmp`;
+      fs.writeFileSync(pendingPath, JSON.stringify(this.state, null, 2), 'utf8');
+      fs.renameSync(pendingPath, this.filePath);
     } catch (e) {
-      console.error('Failed to save state:', e);
+      throw new Error(`No se pudo guardar el estado de Cands Optimizer: ${e.message}`);
     }
   }
 
@@ -65,9 +67,26 @@ export class StateManager {
     return { ...this.state.applied };
   }
 
+  // Network and graphics changes journal original values before the first native write.
+  recordTweakPending(id, originalState, restart = '') {
+    const previousApplied = this.state.applied;
+    const previousOriginals = this.state.originals;
+    this.state.applied = { ...previousApplied, [id]: { status: 'pending', action: 'apply', when: Date.now(), restart } };
+    this.state.originals = { ...previousOriginals, [id]: originalState };
+    try {
+      this._save();
+    } catch (error) {
+      this.state.applied = previousApplied;
+      this.state.originals = previousOriginals;
+      throw error;
+    }
+  }
+
   recordTweakApplied(id, result, originalState = null) {
     if (!this.state.applied) this.state.applied = {};
     if (!this.state.originals) this.state.originals = {};
+    const previousApplied = this.state.applied[id];
+    const previousOriginal = this.state.originals[id];
 
     this.state.applied[id] = {
       status: result?.status || 'ok',
@@ -81,13 +100,23 @@ export class StateManager {
     }
 
     if (!Array.isArray(this.state.history)) this.state.history = [];
+    const previousHistoryLength = this.state.history.length;
     this.state.history.push({
       action: 'apply',
       id,
       when: Date.now()
     });
 
-    this._save();
+    try {
+      this._save();
+    } catch (error) {
+      if (previousApplied) this.state.applied[id] = previousApplied;
+      else delete this.state.applied[id];
+      if (previousOriginal) this.state.originals[id] = previousOriginal;
+      else delete this.state.originals[id];
+      this.state.history.length = previousHistoryLength;
+      throw error;
+    }
   }
 
   recordTweakReverted(id) {

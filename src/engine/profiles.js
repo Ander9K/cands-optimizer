@@ -129,7 +129,8 @@ export class ProfileManager {
     // Revert tweaks that were applied by previous profile but aren't in new profile
     for (const oldTweak of previousTweaks) {
       if (!newTweaksSet.has(oldTweak) && this.stateManager.isTweakApplied(oldTweak)) {
-        await this.executor.revertTweak(oldTweak);
+        const result = await this.executor.revertTweak(oldTweak);
+        if (!result.success) return { success: false, error: `No se pudo deshacer ${oldTweak}: ${result.error || 'error desconocido'}` };
       }
     }
 
@@ -140,12 +141,14 @@ export class ProfileManager {
 
     // 3. Apply profile tweaks
     const appliedSuccessfully = [];
+    const failed = [];
     for (const tweakId of profile.tweaks) {
       try {
-        await this.executor.applyTweak(tweakId);
-        appliedSuccessfully.push(tweakId);
+        const result = await this.executor.applyTweak(tweakId);
+        if (result.success) appliedSuccessfully.push(tweakId);
+        else failed.push({ tweakId, error: result.error });
       } catch (err) {
-        // Continue if single tweak fails
+        failed.push({ tweakId, error: err.message });
       }
     }
 
@@ -155,7 +158,8 @@ export class ProfileManager {
       success: true,
       profileId: profile.id,
       name: profile.name,
-      appliedCount: appliedSuccessfully.length
+      appliedCount: appliedSuccessfully.length,
+      failed
     };
   }
 
@@ -163,22 +167,27 @@ export class ProfileManager {
     const applied = this.stateManager.getAppliedTweaks();
     const tweakIds = Object.keys(applied);
 
+    let revertedCount = 0;
+    const failed = [];
     for (const tweakId of tweakIds) {
       try {
-        await this.executor.revertTweak(tweakId);
-      } catch {
-        // Continue
+        const result = await this.executor.revertTweak(tweakId);
+        if (result.success) revertedCount++;
+        else failed.push({ tweakId, error: result.error });
+      } catch (err) {
+        failed.push({ tweakId, error: err.message });
       }
     }
-
-    // Restore Balanced power scheme
-    if (!this.executor.isMock) {
-      this.executor.executeAction({ k: 'run', cmd: 'powercfg /setactive 381b4222-f694-41f0-9685-ff5bb260df2e' });
+    if (failed.length) {
+      return { success: false, revertedCount, failed, error: `${revertedCount} ajustes deshechos; ${failed.length} no se pudieron restaurar. ${failed[0].error || ''}` };
     }
 
+    if (!this.executor.isMock) {
+      const result = await this.executor.executeAction({ k: 'run', cmd: 'powercfg /setactive 381b4222-f694-41f0-9685-ff5bb260df2e' });
+      if (!result) return { success: false, revertedCount, failed: [], error: 'Los ajustes se restauraron, pero no se pudo activar el plan equilibrado.' };
+    }
     this.stateManager.state.mode = null;
     this.stateManager._save();
-
-    return { success: true, revertedCount: tweakIds.length };
+    return { success: true, revertedCount, failed: [] };
   }
 }

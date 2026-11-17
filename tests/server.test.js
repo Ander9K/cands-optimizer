@@ -9,6 +9,7 @@ import { StateManager } from '../src/engine/state.js';
 import { Executor } from '../src/engine/executor.js';
 import { GameBooster } from '../src/engine/game-booster.js';
 import { NetworkEngine } from '../src/engine/network.js';
+import { WindowsToolJournal } from '../src/engine/windows-tool-journal.js';
 
 describe('Server REST API & Security Shield', () => {
   let serverInstance;
@@ -16,14 +17,17 @@ describe('Server REST API & Security Shield', () => {
   let token;
   let baseUrl;
   let tempDir;
+  let panelLaunches = 0;
 
+  let serviceCalls = [];
+  let powerPlanCalls = [];
   before(async () => {
     tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'nova-server-test-'));
     const state = new StateManager(path.join(tempDir, 'state.json'));
     const mockBackend = { registry: {}, services: {}, executedCommands: [] };
     const executor = new Executor(state, { backend: mockBackend });
     const mockDiagnostics = {
-      scanHardware: async () => ({ cpu: { name: 'Test CPU', cores: 8 } }),
+      scanHardware: async () => ({ cpu: { name: 'Test CPU', cores: 8 }, gpu: { name: 'NVIDIA test GPU', vendor: 'NVIDIA' } }),
       scanEventLogs: async () => ({ bsodCount: 0, tdrCount: 0 }),
       detectSoftwareConflicts: async () => ({ overlays: [], hasOverlayConflict: false })
     };
@@ -47,6 +51,21 @@ describe('Server REST API & Security Shield', () => {
       gameBooster: new GameBooster({ processApi: mockProcessApi }),
       network: fakeNetwork,
       diagnostics: mockDiagnostics,
+      telemetry: { read: async () => ({ sampledAt: 123, cpuPercent: null, memoryPercent: 60, gpu: null, downloadBps: null, uploadBps: null }) },
+      openGraphicsPanel: async () => { panelLaunches++; },
+      serviceManager: {
+        list: async () => ({ items: [{ name: 'ExampleSvc' }], warnings: [] }),
+        setStartupType: async (name, startupType) => {
+          serviceCalls.push({ name, startupType });
+          return { success: true, item: { name, startupType } };
+        },
+        restore: async (name) => { serviceCalls.push({ name, action: 'restore' }); return { success: true }; }
+      },
+      powerPlans: {
+        list: async () => ({ items: [{ guid: '381b4222-f694-41f0-9685-ff5bb260df2e', name: 'Balanced', active: true }], activeGuid: '381b4222-f694-41f0-9685-ff5bb260df2e' }),
+        activate: async (guid) => { powerPlanCalls.push({ action: 'activate', guid }); return { success: true, activeGuid: guid }; },
+        restore: async () => { powerPlanCalls.push({ action: 'restore' }); return { success: true, activeGuid: '381b4222-f694-41f0-9685-ff5bb260df2e' }; }
+      },
       isElevated: async () => true
     });
     serverInstance = s.server;
@@ -71,6 +90,107 @@ describe('Server REST API & Security Shield', () => {
   test('GET /api/system reports whether the app runs as administrator', async () => {
     const data = await (await fetch(`${baseUrl}/api/system`)).json();
     assert.deepEqual(data, { isAdmin: true });
+  });
+  test('service and power-plan routes expose inventories and require explicit confirmation for writes', async () => {
+    const services = await (await fetch(`${baseUrl}/api/windows/services`)).json();
+    assert.equal(services.items[0].name, 'ExampleSvc');
+    const plans = await (await fetch(`${baseUrl}/api/windows/power-plans`)).json();
+    assert.equal(plans.activeGuid, '381b4222-f694-41f0-9685-ff5bb260df2e');
+
+    const post = (body) => fetch(`${baseUrl}/api/windows/action`, {
+      method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Auth-Token': token },
+      body: JSON.stringify(body)
+    });
+    assert.equal((await post({ tool: 'services', action: 'setStartupType', id: 'ExampleSvc', startupType: 'disabled' })).status, 400);
+    assert.equal((await post({ tool: 'services', action: 'setStartupType', id: 'ExampleSvc', startupType: 'boot', confirmed: true })).status, 400);
+    assert.equal(serviceCalls.length, 0);
+    const serviceWrite = await post({ tool: 'services', action: 'setStartupType', id: 'ExampleSvc', startupType: 'delayed', confirmed: true });
+    assert.equal((await serviceWrite.json()).success, true);
+    assert.deepEqual(serviceCalls, [{ name: 'ExampleSvc', startupType: 'delayed' }]);
+
+    assert.equal((await post({ tool: 'powerPlans', action: 'activate', id: '381b4222-f694-41f0-9685-ff5bb260df2e' })).status, 400);
+    const planWrite = await post({ tool: 'powerPlans', action: 'activate', id: '381b4222-f694-41f0-9685-ff5bb260df2e', confirmed: true });
+    assert.equal((await planWrite.json()).success, true);
+    assert.deepEqual(powerPlanCalls, [{ action: 'activate', guid: '381b4222-f694-41f0-9685-ff5bb260df2e' }]);
+  });
+
+  test('service startup writes are rejected when Cands is not elevated', async (t) => {
+    const state = new StateManager(path.join(tempDir, 'not-admin-state.json'));
+    const app = await createServer({
+      stateManager: state,
+      executor: new Executor(state, { backend: { registry: {}, services: {}, executedCommands: [] } }),
+      toolJournal: new WindowsToolJournal(path.join(tempDir, 'not-admin-journal.json')),
+      port: 0,
+      disableBooster: true,
+      isElevated: async () => false
+    });
+    t.after(() => app.close());
+    const response = await fetch(`http://127.0.0.1:${app.port}/api/windows/action`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'X-Auth-Token': app.token },
+      body: JSON.stringify({ tool: 'services', action: 'setStartupType', id: 'ExampleSvc', startupType: 'disabled', confirmed: true })
+    });
+    assert.equal(response.status, 403);
+    assert.match((await response.json()).error, /administrador/i);
+  });
+
+  test('graphics changes round-trip through the shared catalog and saved-value restoration', async () => {
+    const list = async () => (await (await fetch(`${baseUrl}/api/graphics`)).json()).tweaks;
+    const change = async (action) => (await fetch(`${baseUrl}/api/tweak/${action}`, {
+      method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Auth-Token': token },
+      body: JSON.stringify({ tweakId: 'perf_gamemode' })
+    })).json();
+    assert.equal((await list()).find((t) => t.id === 'perf_gamemode').isApplied, false);
+    assert.equal((await change('apply')).success, true);
+    const catalog = (await (await fetch(`${baseUrl}/api/catalog`)).json()).catalog;
+    assert.equal(catalog.find((t) => t.id === 'perf_gamemode').isApplied, true);
+    assert.equal((await change('revert')).success, true);
+    assert.equal((await list()).find((t) => t.id === 'perf_gamemode').isApplied, false);
+  });
+  test('applying a catalog choice restores the active sibling before taking a new snapshot', async () => {
+    const ids = ['taskbar_group_always', 'taskbar_group_never'];
+    const change = async (action, tweakId) => (await fetch(`${baseUrl}/api/tweak/${action}`, {
+      method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Auth-Token': token },
+      body: JSON.stringify({ tweakId })
+    })).json();
+    const catalog = async () => (await (await fetch(`${baseUrl}/api/catalog`)).json()).catalog;
+    try {
+      assert.equal((await change('apply', ids[0])).success, true);
+      assert.equal((await change('apply', ids[1])).success, true);
+      const items = await catalog();
+      assert.equal(items.find((item) => item.id === ids[0]).isApplied, false);
+      assert.equal(items.find((item) => item.id === ids[1]).isApplied, true);
+    } finally {
+      const items = await catalog();
+      for (const id of ids) if (items.find((item) => item.id === id)?.isApplied) await change('revert', id);
+    }
+  });
+
+  test('opening a native graphics panel requires authorization before any launcher executes', async () => {
+    const denied = await fetch(`${baseUrl}/api/graphics/panel`, { method: 'POST' });
+    assert.equal(denied.status, 401);
+    assert.equal(panelLaunches, 0);
+    const allowed = await fetch(`${baseUrl}/api/graphics/panel`, { method: 'POST', headers: { 'X-Auth-Token': token } });
+    assert.equal((await allowed.json()).success, true);
+    assert.equal(panelLaunches, 1);
+  });
+
+  test('network optimizers share apply/undo state with the catalog and expose backup availability', async () => {
+    const list = async () => (await (await fetch(`${baseUrl}/api/network/optimizers`)).json()).optimizers;
+    const rows = await list();
+    assert.deepEqual(rows.filter((r) => r.group === 'recommended').map((r) => r.id).sort(), ['lat_tcp_autotune', 'lat_tcp_rss']);
+    assert.ok(rows.some((r) => r.id === 'cpu_wifi_max_ac' && r.group === 'situational'));
+    assert.ok(rows.every((r) => !('apply' in r)), 'native commands must not be sent as UI configuration');
+    const change = async (action) => (await fetch(`${baseUrl}/api/tweak/${action}`, {
+      method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Auth-Token': token },
+      body: JSON.stringify({ tweakId: 'lat_tcp_rss' })
+    })).json();
+    assert.equal((await change('apply')).success, true);
+    const applied = (await list()).find((r) => r.id === 'lat_tcp_rss');
+    assert.equal(applied.isApplied, true);
+    assert.equal(applied.canRestore, true);
+    assert.equal((await change('revert')).success, true);
+    assert.equal((await list()).find((r) => r.id === 'lat_tcp_rss').isApplied, false);
   });
 
   test('rejects mutation requests without valid X-Auth-Token header (CSRF prevention)', async () => {

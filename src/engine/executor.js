@@ -1,5 +1,6 @@
 import { spawnSync } from 'node:child_process';
 import { getTweakById, getCatalog } from './state.js';
+import { WindowsNetworkSettings } from './network-settings.js';
 
 class WindowsBackend {
   _runPs(script) {
@@ -111,12 +112,6 @@ class WindowsBackend {
     return res.status === 0;
   }
 
-  setAcSetting(subgroup, setting, value) {
-    const script = `powercfg /setacvalueindex SCHEME_CURRENT ${subgroup} ${setting} ${value}; powercfg /setactive SCHEME_CURRENT`;
-    const res = this._runPs(script);
-    return res.status === 0;
-  }
-
   runCommand(cmdStr) {
     const res = this._runPs(cmdStr);
     return { success: res.status === 0, output: res.stdout, error: res.stderr };
@@ -128,6 +123,7 @@ export class Executor {
     this.stateManager = stateManager;
     this.backend = options.backend || new WindowsBackend();
     this.isMock = Boolean(options.backend);
+    this.networkSettings = options.networkSettings || (this.isMock ? null : new WindowsNetworkSettings());
   }
 
   _getKeyPath(hive, pathStr) {
@@ -182,8 +178,25 @@ export class Executor {
     return this.backend.setServiceStartup(name, startup);
   }
 
+  readTcpSetting(setting) {
+    if (this.networkSettings) return this.networkSettings.readTcp(setting);
+    this.backend.tcpSettings ||= { rss: 'enabled', autotuninglevel: 'normal' };
+    return this.backend.tcpSettings[setting];
+  }
+
+  writeTcpSetting(setting, value) {
+    if (this.networkSettings) return this.networkSettings.writeTcp(setting, value);
+    this.backend.tcpSettings ||= {};
+    this.backend.tcpSettings[setting] = value;
+    return true;
+  }
+
   async executeAction(action) {
     const k = action.k;
+
+    if (k === 'tcp_global') {
+      return this.writeTcpSetting(action.setting, action.value);
+    }
 
     if (k === 'reg_set') {
       return this.writeRegistry(action.hive, action.path, action.name, action.type, action.value);
@@ -287,7 +300,7 @@ export class Executor {
         this.backend.acSettings[`${action.subgroup}_${action.setting}`] = action.value;
         return true;
       }
-      return this.backend.setAcSetting(action.subgroup, action.setting, action.value);
+      return this.networkSettings.writeAc(action.subgroup, action.setting, action.value, action.scheme);
     }
 
     if (k === 'ac_setting_revert') {
@@ -296,7 +309,7 @@ export class Executor {
         return true;
       }
       if (action.value !== null && action.value !== undefined) {
-        return this.backend.setAcSetting(action.subgroup, action.setting, action.value);
+        return this.networkSettings.writeAc(action.subgroup, action.setting, action.value);
       }
       return true;
     }
@@ -336,6 +349,18 @@ export class Executor {
 
   async _capturePriorState(action) {
     const k = action.k;
+    if (k === 'tcp_global') {
+      const value = this.readTcpSetting(action.setting);
+      if (!value) throw new Error('No se pudo leer el valor TCP anterior.');
+      return { type: 'tcp_global', setting: action.setting, value };
+    }
+    if (k === 'ac_setting_apply') {
+      const key = `${action.subgroup}_${action.setting}`;
+      const saved = this.isMock
+        ? { scheme: null, value: this.backend.acSettings?.[key] ?? null }
+        : this.networkSettings.readAc(action.subgroup, action.setting);
+      return { type: 'ac_setting', subgroup: action.subgroup, setting: action.setting, ...saved };
+    }
     if (k === 'reg_set' || k === 'saved_dword_apply') {
       const curVal = await this.readRegistry(action.hive, action.path, action.name);
       return {
@@ -390,25 +415,58 @@ export class Executor {
   async applyTweak(tweakId) {
     const tweak = getTweakById(tweakId);
     if (!tweak) throw new Error(`Tweak ${tweakId} not found in catalog`);
+    const appliedTweaks = this.stateManager.getAppliedTweaks();
+    const alreadyApplied = appliedTweaks[tweakId];
+    if (alreadyApplied?.status === 'pending') {
+      return { success: false, restoreRequired: true, error: 'Hay un cambio pendiente de restauración. Usa Deshacer antes de volver a aplicar.' };
+    }
+    if (tweak.choiceGroup) {
+      const conflicts = getCatalog().filter((item) => item.choiceGroup === tweak.choiceGroup && item.id !== tweakId && appliedTweaks[item.id]);
+      if (alreadyApplied && conflicts.length) {
+        return { success: false, restoreRequired: true, error: 'Hay varias opciones activas en este grupo. Restaura las opciones en conflicto antes de continuar.' };
+      }
+      for (const conflict of conflicts) {
+        if (appliedTweaks[conflict.id].status === 'pending') {
+          return { success: false, restoreRequired: true, error: 'Otra opción del grupo tiene una restauración pendiente. Usa Deshacer antes de cambiarla.' };
+        }
+        const reverted = await this.revertTweak(conflict.id);
+        if (!reverted.success) {
+          return { success: false, restoreRequired: true, error: reverted.error || 'No se pudo restaurar la opción activa del grupo.' };
+        }
+      }
+    }
+    if (alreadyApplied) return { success: true, tweakId, restart: tweak.restart, alreadyApplied: true };
 
     const allApplyActions = this._flattenActions(tweak.apply || []);
     const priorStates = [];
-
-    // Capture prior states for every sub-action
-    for (const act of allApplyActions) {
-      const prior = await this._capturePriorState(act);
-      if (prior) priorStates.push(prior);
-    }
-
-    // Execute every action and ensure success
-    for (const act of allApplyActions) {
-      const success = await this.executeAction(act);
-      if (!success) {
-        return { success: false, error: `Failed to execute action ${act.k}` };
+    let journaled = false;
+    try {
+      for (const act of allApplyActions) {
+        const prior = await this._capturePriorState(act);
+        if (prior) priorStates.push(prior);
       }
+      if (tweak.network || tweak.graphics) {
+        this.stateManager.recordTweakPending(tweakId, priorStates, tweak.restart || '');
+        journaled = true;
+      }
+      for (const act of allApplyActions) {
+        const powerSnapshot = act.k === 'ac_setting_apply'
+          ? priorStates.find((p) => p.type === 'ac_setting' && p.subgroup === act.subgroup && p.setting === act.setting)
+          : null;
+        const action = powerSnapshot ? { ...act, scheme: powerSnapshot.scheme } : act;
+        if (!await this.executeAction(action)) throw new Error(`Failed to execute action ${act.k}`);
+      }
+      this.stateManager.recordTweakApplied(tweakId, { status: 'ok', restart: tweak.restart || '' }, priorStates);
+    } catch (err) {
+      if (journaled) {
+        let restored = false;
+        try { restored = (await this.revertTweak(tweakId)).success; } catch { /* The durable snapshot remains for recovery. */ }
+        if (!restored) {
+          return { success: false, restoreRequired: true, error: `${err.message} No se pudo deshacer el intento. La copia anterior se conserva; vuelve a intentar Deshacer como administrador.` };
+        }
+      }
+      return { success: false, error: err.message };
     }
-
-    this.stateManager.recordTweakApplied(tweakId, { status: 'ok', restart: tweak.restart || '' }, priorStates);
     return { success: true, tweakId, restart: tweak.restart };
   }
 
@@ -416,34 +474,49 @@ export class Executor {
     const tweak = getTweakById(tweakId);
     if (!tweak) throw new Error(`Tweak ${tweakId} not found in catalog`);
 
-    // Prior states backed up during apply
     const original = this.stateManager.getOriginal(tweakId);
+    const actions = this._flattenActions(tweak.apply || []);
+    if (actions.some((a) => a.k === 'tcp_global' || a.k === 'ac_setting_apply') &&
+        (!Array.isArray(original) || !original.length)) {
+      return { success: false, error: 'No hay copia del valor anterior: este ajuste se aplicó con una versión antigua. No se restaurará un valor inventado.' };
+    }
 
-    if (Array.isArray(original) && original.length > 0) {
-      for (const prior of original) {
-        if (prior.type === 'registry') {
-          if (prior.exists && prior.value !== null) {
-            await this.writeRegistry(prior.hive, prior.path, prior.name, prior.regType, prior.value);
-          } else {
-            // Delete newly created key that did not exist before!
-            await this.deleteRegistry(prior.hive, prior.path, prior.name);
+    try {
+      if (Array.isArray(original) && original.length > 0) {
+        for (const prior of original) {
+          let ok = true;
+          if (prior.type === 'registry') {
+            ok = prior.exists && prior.value !== null
+              ? await this.writeRegistry(prior.hive, prior.path, prior.name, prior.regType, prior.value)
+              : await this.deleteRegistry(prior.hive, prior.path, prior.name);
+          } else if (prior.type === 'service') {
+            ok = await this.writeService(prior.name, prior.startup);
+          } else if (prior.type === 'bcd') {
+            ok = await this.executeAction({ k: 'bcd_revert', key: prior.key });
+          } else if (prior.type === 'reg_iface') {
+            ok = await this.executeAction({ k: 'reg_del_iface', name: prior.name });
+          } else if (prior.type === 'dx_token') {
+            ok = await this.writeRegistry('HKCU', 'Software\\Microsoft\\DirectX\\UserGpuPreference', 'DirectXUserGlobalSettings', 'SZ', prior.prevVal);
+          } else if (prior.type === 'tcp_global') {
+            ok = this.writeTcpSetting(prior.setting, prior.value);
+          } else if (prior.type === 'ac_setting') {
+            if (this.isMock) {
+              const key = `${prior.subgroup}_${prior.setting}`;
+              if (prior.value === null) delete this.backend.acSettings?.[key];
+              else this.backend.acSettings[key] = prior.value;
+            } else {
+              ok = this.networkSettings.writeAc(prior.subgroup, prior.setting, prior.value, prior.scheme);
+            }
           }
-        } else if (prior.type === 'service') {
-          await this.writeService(prior.name, prior.startup);
-        } else if (prior.type === 'bcd') {
-          await this.executeAction({ k: 'bcd_revert', key: prior.key });
-        } else if (prior.type === 'reg_iface') {
-          await this.executeAction({ k: 'reg_del_iface', name: prior.name });
-        } else if (prior.type === 'dx_token') {
-          await this.writeRegistry('HKCU', 'Software\\Microsoft\\DirectX\\UserGpuPreference', 'DirectXUserGlobalSettings', 'SZ', prior.prevVal);
+          if (!ok) return { success: false, error: 'Windows no permitió restaurar el ajuste. La copia anterior se conserva para volver a intentarlo.' };
+        }
+      } else {
+        for (const act of this._flattenActions(tweak.revert || [])) {
+          if (!await this.executeAction(act)) return { success: false, error: 'No se pudo restaurar el ajuste.' };
         }
       }
-    } else {
-      // Revert from catalog revert actions
-      const allRevertActions = this._flattenActions(tweak.revert || []);
-      for (const act of allRevertActions) {
-        await this.executeAction(act);
-      }
+    } catch (err) {
+      return { success: false, error: err.message };
     }
 
     this.stateManager.recordTweakReverted(tweakId);
@@ -455,6 +528,9 @@ export class Executor {
     if (!tweak) return false;
 
     for (const chk of (tweak.check || [])) {
+      if (chk.k === 'tcp_global_eq') {
+        if (this.readTcpSetting(chk.setting) !== chk.value) return false;
+      }
       if (chk.k === 'reg_eq') {
         const val = await this.readRegistry(chk.hive, chk.path, chk.name);
         if (String(val) !== String(chk.value)) return false;

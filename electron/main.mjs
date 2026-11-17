@@ -1,17 +1,25 @@
-import { app, BrowserWindow, Menu, dialog, session, shell } from 'electron';
+import { app, BrowserWindow, Menu, dialog, ipcMain, session, shell } from 'electron';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createServer } from '../src/server.js';
+import electronUpdater from 'electron-updater';
+import { createUpdateService } from './update-service.mjs';
+
+const { autoUpdater } = electronUpdater;
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const iconPath = path.join(here, '..', 'build', 'icon.png');
 
 // Must match .topbar height and the window-control overlay colors in style.css.
-const TITLEBAR = { color: '#101011', symbolColor: '#eaeaea', height: 52 };
+const TITLEBAR = { color: '#121015', symbolColor: '#f5f0f7', height: 52 };
 
 let backend = null;
 let win = null;
 let quitting = false;
+let allowedOrigin = null;
+let updateService = null;
+let updateCheckTimeout = null;
+let updateCheckInterval = null;
 
 if (!app.requestSingleInstanceLock()) {
   app.quit();
@@ -24,12 +32,20 @@ if (!app.requestSingleInstanceLock()) {
 
   app.on('window-all-closed', () => app.quit());
 
-  // Release the game timer and stop the local API before exiting.
+  // Close the loopback API before letting Electron or the updater exit.
   app.on('before-quit', (event) => {
     if (quitting || !backend) return;
     event.preventDefault();
     quitting = true;
-    backend.close().finally(() => app.exit(0));
+    clearTimeout(updateCheckTimeout);
+    clearInterval(updateCheckInterval);
+    const closingBackend = backend;
+    backend = null;
+    Promise.resolve().then(() => closingBackend.close()).catch(() => {}).finally(async () => {
+      if (updateService?.getStatus().state === 'downloaded' && await updateService.install()) return;
+      updateService?.dispose();
+      app.exit(0);
+    });
   });
 
   app.whenReady().then(start).catch((err) => {
@@ -38,21 +54,84 @@ if (!app.requestSingleInstanceLock()) {
   });
 }
 
+function requireUpdateWindow(event) {
+  if (!win || win.isDestroyed() || event.sender !== win.webContents) {
+    throw new Error('Acceso a la actualización no autorizado.');
+  }
+}
+
+async function installDownloadedUpdate() {
+  if (!updateService || updateService.getStatus().state !== 'downloaded' || !backend || !win) return false;
+
+  const closingBackend = backend;
+  try {
+    await closingBackend.close();
+  } catch {
+    return false;
+  }
+
+  backend = null;
+  quitting = true;
+  if (await updateService.install()) return true;
+
+  quitting = false;
+  try {
+    backend = await createServer({ port: 0 });
+    allowedOrigin = new URL(backend.url).origin;
+    await win.loadURL(backend.url);
+  } catch (error) {
+    dialog.showErrorBox('Cands Optimizer no pudo reiniciar', String(error?.stack || error));
+    app.exit(1);
+  }
+  return false;
+}
+
+function startUpdateService() {
+  updateService = createUpdateService({
+    updater: autoUpdater,
+    isPackaged: app.isPackaged,
+    publish: (status) => {
+      if (win && !win.isDestroyed() && !win.webContents.isDestroyed()) {
+        win.webContents.send('cands:updates:status', status);
+      }
+    }
+  });
+
+  ipcMain.handle('cands:updates:status', (event) => {
+    requireUpdateWindow(event);
+    return updateService.getStatus();
+  });
+  ipcMain.handle('cands:updates:check', (event) => {
+    requireUpdateWindow(event);
+    return updateService.check();
+  });
+  ipcMain.handle('cands:updates:install', (event) => {
+    requireUpdateWindow(event);
+    return installDownloadedUpdate();
+  });
+
+  if (app.isPackaged) {
+    updateCheckTimeout = setTimeout(() => updateService.check(), 12_000);
+    updateCheckInterval = setInterval(() => updateService.check(), 6 * 60 * 60 * 1000);
+    updateCheckInterval.unref?.();
+  }
+}
+
 async function start() {
   Menu.setApplicationMenu(null);
   session.defaultSession.setPermissionRequestHandler((_wc, _permission, callback) => callback(false));
 
   // Ephemeral loopback port + per-launch token; nothing else can reuse the API.
   backend = await createServer({ port: 0 });
-  const origin = new URL(backend.url).origin;
+  allowedOrigin = new URL(backend.url).origin;
 
   win = new BrowserWindow({
     width: 1280,
-    height: 820,
+    height: 900,
     minWidth: 1000,
     minHeight: 640,
     show: false,
-    backgroundColor: '#1b1b1c',
+    backgroundColor: '#19171c',
     title: 'Cands Optimizer',
     icon: iconPath,
     titleBarStyle: 'hidden',
@@ -70,12 +149,13 @@ async function start() {
   const { webContents } = win;
   webContents.setVisualZoomLevelLimits(1, 1);
   webContents.on('will-navigate', (event, url) => {
-    if (new URL(url).origin !== origin) event.preventDefault();
+    if (new URL(url).origin !== allowedOrigin) event.preventDefault();
   });
   webContents.setWindowOpenHandler(({ url }) => {
     if (url.startsWith('https://')) shell.openExternal(url);
     return { action: 'deny' };
   });
+  startUpdateService();
 
   win.once('ready-to-show', () => win.show());
   win.on('closed', () => { win = null; });

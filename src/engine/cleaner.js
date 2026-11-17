@@ -93,6 +93,26 @@ function getWindowsTargets() {
         path.join(localAppData, 'CrashDumps'),
         path.join(winDir, 'Minidump')
       ]
+    },
+    {
+      id: 'prefetch',
+      name: 'Caché Prefetch (opcional)',
+      desc: 'Solo archivos .pf en la raíz de Prefetch',
+      paths: [path.join(winDir, 'Prefetch')],
+      rootOnly: true,
+      fileFilter: 'prefetch',
+      recommended: false,
+      warnings: ['Windows reconstruirá Prefetch; borrarlo puede ralentizar el inicio de aplicaciones y requiere permisos.']
+    },
+    {
+      id: 'thumbnail_cache',
+      name: 'Caché de miniaturas (opcional)',
+      desc: 'Solo archivos thumbcache_*.db en la raíz de Explorer',
+      paths: [path.join(localAppData, 'Microsoft', 'Windows', 'Explorer')],
+      rootOnly: true,
+      fileFilter: 'thumbnails',
+      recommended: false,
+      warnings: ['Explorer reconstruirá las miniaturas; algunos archivos pueden estar en uso y se omitirán.']
     }
   ];
 }
@@ -100,79 +120,122 @@ function getWindowsTargets() {
 export class SystemCleaner {
   constructor(options = {}) {
     this.targets = options.customTargets || getWindowsTargets();
+    this.fs = options.fs || fs;
   }
 
-  _calculateDirSize(dirPath) {
-    let totalBytes = 0;
-    let fileCount = 0;
+  _matchesFile(target, name) {
+    if (target.fileFilter === 'prefetch') return /\.pf$/i.test(name);
+    if (target.fileFilter === 'thumbnails') return /^thumbcache_.*\.db$/i.test(name);
+    return !target.fileFilter;
+  }
 
+  _failure(warnings, filePath, error) {
+    warnings.push(`${filePath}: ${error.code || error.message || 'Access failed'}`);
+  }
+
+  _calculateDirSize(dirPath, target = {}) {
+    const result = { bytes: 0, files: 0, skippedFiles: 0, warnings: [] };
     try {
-      if (!fs.existsSync(dirPath)) return { bytes: 0, files: 0 };
-      const entries = fs.readdirSync(dirPath, { withFileTypes: true });
-
-      for (const entry of entries) {
-        const fullPath = path.join(dirPath, entry.name);
-        try {
-          if (entry.isDirectory()) {
-            const sub = this._calculateDirSize(fullPath);
-            totalBytes += sub.bytes;
-            fileCount += sub.files;
-          } else if (entry.isFile()) {
-            const stat = fs.statSync(fullPath);
-            totalBytes += stat.size;
-            fileCount++;
-          }
-        } catch {
-          // Ignore files that cannot be accessed
-        }
+      // lstat avoids following directory junctions or symbolic links.
+      const root = this.fs.lstatSync(dirPath);
+      if (root.isSymbolicLink() || !root.isDirectory()) {
+        result.skippedFiles++;
+        result.warnings.push(`${dirPath}: skipped non-directory or linked cache root`);
+        return result;
       }
-    } catch {
-      // Ignore directory access errors
-    }
-
-    return { bytes: totalBytes, files: fileCount };
-  }
-
-  _cleanDirContents(dirPath) {
-    let freedBytes = 0;
-    let deletedFiles = 0;
-    let inUseFiles = 0;
-
-    try {
-      if (!fs.existsSync(dirPath)) return { freedBytes: 0, deletedFiles: 0, inUseFiles: 0 };
-      const entries = fs.readdirSync(dirPath, { withFileTypes: true });
-
+      const entries = this.fs.readdirSync(dirPath, { withFileTypes: true });
       for (const entry of entries) {
         const fullPath = path.join(dirPath, entry.name);
         try {
-          if (entry.isDirectory()) {
-            const sub = this._cleanDirContents(fullPath);
-            freedBytes += sub.freedBytes;
-            deletedFiles += sub.deletedFiles;
-            inUseFiles += sub.inUseFiles;
-            // Attempt to remove empty directory
-            try {
-              fs.rmdirSync(fullPath);
-            } catch {}
-          } else if (entry.isFile()) {
-            try {
-              const stat = fs.statSync(fullPath);
-              fs.unlinkSync(fullPath);
-              freedBytes += stat.size;
-              deletedFiles++;
-            } catch {
-              inUseFiles++;
+          if (entry.isDirectory() && !target.rootOnly) {
+            const sub = this._calculateDirSize(fullPath, target);
+            result.bytes += sub.bytes;
+            result.files += sub.files;
+            result.skippedFiles += sub.skippedFiles;
+            result.warnings.push(...sub.warnings);
+          } else if (entry.isFile() && this._matchesFile(target, entry.name)) {
+            const stat = this.fs.lstatSync(fullPath);
+            if (!stat.isFile() || stat.isSymbolicLink()) {
+              result.skippedFiles++;
+              result.warnings.push(`${fullPath}: skipped changed or linked cache file`);
+              continue;
             }
+            result.bytes += stat.size;
+            result.files++;
+          } else if (entry.isSymbolicLink()) {
+            result.skippedFiles++;
+            result.warnings.push(`${fullPath}: skipped symbolic link`);
           }
-        } catch {
-          inUseFiles++;
+        } catch (error) {
+          result.skippedFiles++;
+          this._failure(result.warnings, fullPath, error);
         }
       }
-    } catch {
-      // Directory cannot be opened
+    } catch (error) {
+      if (error.code !== 'ENOENT') {
+        result.skippedFiles++;
+        this._failure(result.warnings, dirPath, error);
+      }
     }
+    return result;
+  }
 
-    return { freedBytes, deletedFiles, inUseFiles };
+  _cleanDirContents(dirPath, target = {}) {
+    const result = { freedBytes: 0, deletedFiles: 0, inUseFiles: 0, skippedFiles: 0, warnings: [] };
+    try {
+      const root = this.fs.lstatSync(dirPath);
+      if (root.isSymbolicLink() || !root.isDirectory()) {
+        result.skippedFiles++;
+        result.warnings.push(`${dirPath}: skipped non-directory or linked cache root`);
+        return result;
+      }
+      const entries = this.fs.readdirSync(dirPath, { withFileTypes: true });
+      for (const entry of entries) {
+        const fullPath = path.join(dirPath, entry.name);
+        try {
+          if (entry.isDirectory() && !target.rootOnly) {
+            const sub = this._cleanDirContents(fullPath, target);
+            result.freedBytes += sub.freedBytes;
+            result.deletedFiles += sub.deletedFiles;
+            result.inUseFiles += sub.inUseFiles;
+            result.skippedFiles += sub.skippedFiles;
+            result.warnings.push(...sub.warnings);
+            // Keep directories containing skipped or locked files.
+            if (!sub.skippedFiles) {
+              try {
+                this.fs.rmdirSync(fullPath);
+              } catch (error) {
+                result.skippedFiles++;
+                this._failure(result.warnings, fullPath, error);
+              }
+            }
+          } else if (entry.isFile() && this._matchesFile(target, entry.name)) {
+            const stat = this.fs.lstatSync(fullPath);
+            if (!stat.isFile() || stat.isSymbolicLink()) {
+              result.skippedFiles++;
+              result.warnings.push(`${fullPath}: skipped changed or linked cache file`);
+              continue;
+            }
+            this.fs.unlinkSync(fullPath);
+            result.freedBytes += stat.size;
+            result.deletedFiles++;
+          } else if (entry.isSymbolicLink()) {
+            result.skippedFiles++;
+            result.warnings.push(`${fullPath}: skipped symbolic link`);
+          }
+        } catch (error) {
+          result.inUseFiles++;
+          result.skippedFiles++;
+          this._failure(result.warnings, fullPath, error);
+        }
+      }
+    } catch (error) {
+      if (error.code !== 'ENOENT') {
+        result.skippedFiles++;
+        this._failure(result.warnings, dirPath, error);
+      }
+    }
+    return result;
   }
 
   async scanTargets() {
@@ -180,11 +243,15 @@ export class SystemCleaner {
     for (const target of this.targets) {
       let totalBytes = 0;
       let totalFiles = 0;
+      let skippedFiles = 0;
+      const warnings = [...(target.warnings || [])];
 
       for (const p of target.paths) {
-        const stats = this._calculateDirSize(p);
+        const stats = this._calculateDirSize(p, target);
         totalBytes += stats.bytes;
         totalFiles += stats.files;
+        skippedFiles += stats.skippedFiles;
+        warnings.push(...stats.warnings);
       }
 
       results.push({
@@ -193,6 +260,9 @@ export class SystemCleaner {
         desc: target.desc,
         bytes: totalBytes,
         files: totalFiles,
+        recommended: target.recommended !== false,
+        skippedFiles,
+        warnings,
         mb: (totalBytes / (1024 * 1024)).toFixed(1)
       });
     }
@@ -208,6 +278,8 @@ export class SystemCleaner {
     let totalFreed = 0;
     let totalDeleted = 0;
     let totalInUse = 0;
+    let totalSkipped = 0;
+    const warnings = [];
     const items = [];
 
     for (const target of this.targets) {
@@ -215,17 +287,23 @@ export class SystemCleaner {
         let freedForTarget = 0;
         let deletedForTarget = 0;
         let inUseForTarget = 0;
+        let skippedForTarget = 0;
+        const targetWarnings = [...(target.warnings || [])];
 
         for (const p of target.paths) {
-          const res = this._cleanDirContents(p);
+          const res = this._cleanDirContents(p, target);
           freedForTarget += res.freedBytes;
           deletedForTarget += res.deletedFiles;
           inUseForTarget += res.inUseFiles;
+          skippedForTarget += res.skippedFiles;
+          targetWarnings.push(...res.warnings);
         }
 
         totalFreed += freedForTarget;
         totalDeleted += deletedForTarget;
         totalInUse += inUseForTarget;
+        totalSkipped += skippedForTarget;
+        warnings.push(...targetWarnings);
 
         items.push({
           id: target.id,
@@ -233,13 +311,18 @@ export class SystemCleaner {
           freedBytes: freedForTarget,
           freedMb: (freedForTarget / (1024 * 1024)).toFixed(1),
           deletedFiles: deletedForTarget,
-          inUseFiles: inUseForTarget
+          inUseFiles: inUseForTarget,
+          skippedFiles: skippedForTarget,
+          warnings: targetWarnings
         });
       }
     }
 
     return {
-      success: true,
+      success: totalSkipped === 0,
+      partial: totalSkipped > 0,
+      skippedFiles: totalSkipped,
+      warnings,
       freedBytes: totalFreed,
       freedMb: (totalFreed / (1024 * 1024)).toFixed(1),
       deletedFiles: totalDeleted,

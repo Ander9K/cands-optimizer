@@ -4,7 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <meta name="color-scheme" content="dark">
-  <meta name="theme-color" content="#101011">
+  <meta name="theme-color" content="#121015">
   <title>Cands Optimizer</title>
   <link rel="stylesheet" href="style.css">
   <script>
@@ -53,7 +53,10 @@
       <symbol id="i-trash" viewBox="0 0 24 24"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v6M14 11v6"/></symbol>
       <symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5"/><path d="m20 20-4.2-4.2"/></symbol>
       <symbol id="i-shield" viewBox="0 0 24 24"><path d="M12 3 5 6v5.5c0 4.4 3 7.9 7 9.5 4-1.6 7-5.1 7-9.5V6z"/><path d="m9 12 2.2 2.2L15.5 10"/></symbol>
-      <symbol id="i-brand" viewBox="0 0 48 40"><path d="M16 5h29l-4 8.5H20c-3 0-4.3 1.2-4.3 3.7v5.6c0 2.5 1.3 3.7 4.3 3.7h21l-4 8.5H16C9 35 5 31 5 24.5v-9C5 9 9 5 16 5z" fill="currentColor" stroke="none"/></symbol>
+      <symbol id="i-thermometer" viewBox="0 0 24 24"><path d="M9 14.5V5a3 3 0 0 1 6 0v9.5a5 5 0 1 1-6 0Z"/><path d="M12 8v9"/><circle cx="12" cy="18" r="1"/></symbol>
+      <symbol id="i-apps" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></symbol>
+      <symbol id="i-boot" viewBox="0 0 24 24"><path d="M12 2v10M6.5 5.5a8.5 8.5 0 1 0 11 0"/></symbol>
+      <symbol id="i-calendar" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 2v6M16 2v6M8 14h3M8 17h6"/></symbol>
     </defs>
   </svg>
 
@@ -61,8 +64,8 @@
     <!-- Sidebar -->
     <aside class="sidebar">
       <div class="brand">
-        <svg class="brand-mark" aria-hidden="true"><use href="#i-brand"/></svg>
-        <span class="brand-name">Cands<br>Optimizer</span>
+        <img class="brand-logo" src="/brand/icon.png" width="512" height="512" alt="" decoding="async">
+        <div class="brand-wordmark"><strong>Cands<span>.</span></strong><span>OPTIMIZER</span></div>
       </div>
 
       <nav class="nav" aria-label="Secciones">
@@ -71,23 +74,30 @@
         <div class="nav-group" role="group" aria-labelledby="ng-optimize">
           <p class="nav-heading" id="ng-optimize">Optimizar</p>
           <button class="nav-item" data-tab="modes"><svg class="ic" aria-hidden="true"><use href="#i-zap"/></svg><span>Modos 1 clic</span></button>
-          <button class="nav-item" data-tab="catalog"><svg class="ic" aria-hidden="true"><use href="#i-sliders"/></svg><span>Catálogo de tweaks</span></button>
+          <button class="nav-item" data-tab="catalog"><svg class="ic" aria-hidden="true"><use href="#i-sliders"/></svg><span>Ajustes de Windows</span></button>
+          <button class="nav-item" data-tab="graphics"><svg class="ic" aria-hidden="true"><use href="#i-gpu"/></svg><span>Gráficos y pantalla</span></button>
           <button class="nav-item" data-tab="gamecenter"><svg class="ic" aria-hidden="true"><use href="#i-gamepad"/></svg><span>Centro de juegos</span></button>
           <button class="nav-item" data-tab="network"><svg class="ic" aria-hidden="true"><use href="#i-wifi"/></svg><span>Red y DNS</span></button>
-          <button class="nav-item" data-tab="cleaner"><svg class="ic" aria-hidden="true"><use href="#i-database"/></svg><span>Limpieza profunda</span></button>
+          <button class="nav-item" data-tab="cleaner"><svg class="ic" aria-hidden="true"><use href="#i-database"/></svg><span>Limpieza</span></button>
         </div>
 
         <div class="nav-group" role="group" aria-labelledby="ng-analyze">
           <p class="nav-heading" id="ng-analyze">Análisis</p>
           <button class="nav-item" data-tab="lab"><svg class="ic" aria-hidden="true"><use href="#i-flask"/></svg><span>Laboratorio A/B</span></button>
-          <button class="nav-item" data-tab="aim"><svg class="ic" aria-hidden="true"><use href="#i-crosshair"/></svg><span>Puntería y calentamiento</span></button>
+          <button class="nav-item" data-tab="aim"><svg class="ic" aria-hidden="true"><use href="#i-crosshair"/></svg><span>Entrenamiento</span></button>
         </div>
 
         <div class="nav-group" role="group" aria-labelledby="ng-system">
           <p class="nav-heading" id="ng-system">Sistema</p>
-          <button class="nav-item" data-tab="history"><svg class="ic" aria-hidden="true"><use href="#i-history"/></svg><span>Historial y restaurar</span></button>
+          <button class="nav-item" data-tab="startup"><svg class="ic" aria-hidden="true"><use href="#i-boot"/></svg><span>Inicio de Windows</span></button>
+          <button class="nav-item" data-tab="tasks"><svg class="ic" aria-hidden="true"><use href="#i-calendar"/></svg><span>Tareas programadas</span></button>
+          <button class="nav-item" data-tab="services"><svg class="ic" aria-hidden="true"><use href="#i-activity"/></svg><span>Servicios</span></button>
+          <button class="nav-item" data-tab="apps"><svg class="ic" aria-hidden="true"><use href="#i-apps"/></svg><span>Aplicaciones</span></button>
+          <button class="nav-item" data-tab="tools"><svg class="ic" aria-hidden="true"><use href="#i-gear"/></svg><span>Herramientas</span></button>
+          <button class="nav-item" data-tab="history"><svg class="ic" aria-hidden="true"><use href="#i-history"/></svg><span>Mis cambios</span></button>
         </div>
       </nav>
+      <div class="sidebar-footer"><svg class="ic ic-sm" aria-hidden="true"><use href="#i-shield"/></svg><span>Tu equipo. Tus decisiones.</span></div>
     </aside>
 
     <!-- Main -->
@@ -103,23 +113,21 @@
             <span class="status-pill warn" id="pill-noadmin" hidden title="Sin permisos de administrador, los ajustes de HKLM, servicios y arranque fallan. Cierra la app y ábrela como administrador."><svg class="ic ic-sm" aria-hidden="true"><use href="#i-alert"/></svg><span>Sin administrador</span></span>
             <span class="status-pill" id="pill-games" hidden><svg class="ic ic-sm" aria-hidden="true"><use href="#i-gamepad"/></svg><span id="pill-games-text"></span></span>
           </div>
+          <button class="status-pill update-check" id="update-check" type="button" aria-label="Buscar actualizaciones" title="Buscar actualizaciones">
+            <svg class="ic ic-sm" aria-hidden="true"><use href="#i-refresh"/></svg>
+            <span>Buscar actualizaciones</span>
+          </button>
 
           <button class="search-trigger" id="palette-open" type="button" aria-haspopup="dialog" aria-keyshortcuts="Control+K" aria-label="Buscar secciones y ajustes (Ctrl K)">
             <svg class="ic ic-sm" aria-hidden="true"><use href="#i-search"/></svg>
             <span class="search-text">Buscar…</span>
             <kbd aria-hidden="true">Ctrl K</kbd>
           </button>
+          <button class="icon-btn equipment-toggle" id="equipment-open" type="button" aria-haspopup="dialog" aria-controls="equipment-dialog" aria-label="Ver estado del equipo"><svg class="ic" aria-hidden="true"><use href="#i-activity"/></svg></button>
 
-          <div class="dropdown" id="mode-dropdown">
-            <button class="btn btn-outline" id="mode-trigger" aria-haspopup="menu" aria-expanded="false" aria-controls="mode-menu">
-              <svg class="ic" aria-hidden="true"><use href="#i-layers"/></svg>
-              <span id="mode-label">Modo estándar</span>
-              <svg class="ic ic-sm" aria-hidden="true"><use href="#i-chevron-down"/></svg>
-            </button>
-            <div class="menu" id="mode-menu" role="menu" hidden></div>
-          </div>
         </div>
       </header>
+      <div class="workspace-body" id="workspace-body">
 
       <main class="content" id="content" tabindex="-1">
 
@@ -178,6 +186,8 @@
             <span class="hw-item"><svg class="ic" aria-hidden="true"><use href="#i-gpu"/></svg><span id="hw-gpu">–</span></span>
             <span class="hw-item"><svg class="ic" aria-hidden="true"><use href="#i-disk"/></svg><span id="hw-disk">–</span></span>
           </div>
+          <div class="section-head"><h2 class="section-title">Windows y almacenamiento</h2><button class="btn btn-ghost btn-sm" data-win-action="refresh-info"><svg class="ic ic-sm" aria-hidden="true"><use href="#i-refresh"/></svg>Actualizar</button></div>
+          <div class="card" id="windows-info" aria-live="polite"><p class="muted">Leyendo información del sistema…</p></div>
         </section>
 
         <!-- MODOS -->
@@ -201,6 +211,39 @@
           <div class="pills" id="category-pills" role="group" aria-label="Categorías"></div>
           <p class="muted result-count" id="catalog-count" role="status"></p>
           <div class="list" id="tweaks-container"></div>
+        </section>
+
+        <!-- GRÁFICOS -->
+        <section id="view-graphics" class="view" hidden aria-labelledby="h-graphics">
+          <p class="page-kicker">PON TU EQUIPO A PUNTO</p>
+          <h1 id="h-graphics">Gráficos y pantalla</h1>
+          <p class="lead">Ajustes claros, sin fórmulas mágicas. Decide qué cambiar y vuelve atrás cuando quieras.</p>
+          <div class="row wrap mb" id="graphics-state" role="status"><span id="graphics-message">Leyendo los ajustes…</span><button class="btn btn-outline btn-sm" id="graphics-retry" hidden>Volver a intentar</button></div>
+          <div id="graphics-content" hidden>
+            <div class="card gpu-summary">
+              <span class="gpu-emblem"><svg class="ic" aria-hidden="true"><use href="#i-gpu"/></svg></span>
+              <div class="gpu-summary-copy"><span class="page-kicker">TARJETA GRÁFICA</span><h2 id="graphics-gpu">—</h2><p class="muted" id="graphics-driver"></p></div>
+              <button class="btn btn-outline btn-sm" id="graphics-panel" hidden><svg class="ic ic-sm" aria-hidden="true"><use href="#i-arrows"/></svg>Panel de NVIDIA</button>
+            </div>
+            <div class="graphics-views" role="group" aria-label="Vista de gráficos">
+              <button type="button" data-graphics-view="settings" aria-pressed="true">Configuración</button>
+              <button type="button" data-graphics-view="guides" aria-pressed="false">Guía del fabricante</button>
+              <button type="button" data-graphics-view="changes" aria-pressed="false">Mis cambios <span id="graphics-change-count">—</span></button>
+            </div>
+            <div id="graphics-settings">
+              <div class="section-head"><h2 class="section-title">Ajusta lo que importa</h2><span class="muted small">Aplicación manual</span></div>
+              <p class="muted graphics-note">Los interruptores muestran cambios guardados por Cands, no el estado de fábrica de Windows. HAGS requiere hardware y controlador compatibles.</p>
+              <div class="graphics-grid" id="graphics-tiles"></div>
+            </div>
+            <div id="graphics-guides" class="card graphics-guide" hidden>
+              <h2 class="card-title">El controlador también cuenta</h2>
+              <p class="muted" id="graphics-vendor-guide"></p>
+              <ul><li>Crea perfiles por juego en lugar de forzar ajustes globales.</li><li>Si el juego ofrece NVIDIA Reflex o una opción de baja latencia, consulta su documentación antes de combinar controles.</li><li>Compara estabilidad, consumo y fluidez. Ningún ajuste garantiza más FPS.</li></ul>
+              <button class="btn btn-outline" data-goto="lab">Abrir laboratorio A/B</button>
+            </div>
+            <div id="graphics-changes" hidden><div class="list" id="graphics-applied"></div></div>
+            <div class="graphics-footer"><svg class="ic" aria-hidden="true"><use href="#i-history"/></svg><p>El control sigue siendo tuyo.<span>Revisa tus cambios o restaura los valores guardados.</span></p><button class="btn btn-ghost btn-sm" data-goto="history">Ver historial →</button></div>
+          </div>
         </section>
 
         <!-- CENTRO DE JUEGOS -->
@@ -278,12 +321,27 @@
             <p><strong>Empieza analizando el espacio</strong></p>
             <p class="muted">Cands Optimizer busca cachés y temporales, te muestra cuánto ocupa cada uno y tú eliges qué borrar. No se elimina nada hasta que lo confirmes.</p>
           </div>
+          <div class="card native-cleanup-card"><h2 class="card-title">Limpieza del sistema y papelera</h2><p class="muted">Para restos de Windows Update y Windows.old, usa el selector nativo. Borrar Windows.old puede impedir volver a la versión anterior de Windows.</p><div class="row wrap"><button class="btn btn-outline" data-win-utility="diskCleanup">Limpieza de disco de Windows</button><button class="btn btn-ghost" data-goto="tools">Revisar papelera y restauración</button></div></div>
         </section>
 
         <!-- RED -->
         <section id="view-network" class="view" hidden aria-labelledby="h-network">
           <h1 id="h-network">Red y DNS</h1>
           <p class="lead">Mide tu latencia, comprueba que la conexión sea estable, encuentra el DNS más rápido y revisa cómo está configurada tu red.</p>
+
+          <div class="card panel" aria-labelledby="h-network-optimizers">
+            <div class="panel-head">
+              <div>
+                <h2 class="card-title" id="h-network-optimizers">Optimizadores de red</h2>
+                <p class="muted">Ajustes individuales, sin aplicar un perfil completo ni tocar el router.</p>
+              </div>
+              <button class="btn btn-ghost btn-sm" id="btn-refresh-optimizers"><svg class="ic ic-sm" aria-hidden="true"><use href="#i-refresh"/></svg>Actualizar estado</button>
+            </div>
+            <p class="muted note">Necesitan permisos de administrador. «Aplicado» indica que Cands guardó el cambio, no que Windows lo tuviera desactivado. Deshacer recupera el valor guardado antes de aplicarlo.</p>
+            <p class="muted note">Mide antes y después. Ningún ajuste garantiza menos ping: la ruta, el servidor, el Wi-Fi y la carga del router también influyen.</p>
+            <p id="net-optimizer-status" class="note" role="status"></p>
+            <div id="net-optimizer-content" class="optimizer-content" aria-busy="true"><p class="muted">Cargando ajustes…</p></div>
+          </div>
 
           <div class="card panel">
             <div class="panel-head">
@@ -428,19 +486,85 @@
           </div>
         </section>
 
+        <!-- HERRAMIENTAS DE WINDOWS -->
+        <section id="view-startup" class="view" hidden aria-labelledby="h-startup">
+          <p class="page-kicker">DECIDE QUÉ SE ABRE CONTIGO</p>
+          <h1 id="h-startup">Inicio de Windows</h1>
+          <p class="lead">Revisa los programas y tareas del arranque. Desactivar una entrada no desinstala su aplicación.</p>
+          <div id="startup-workspace"></div>
+        </section>
+        <section id="view-tasks" class="view" hidden aria-labelledby="h-tasks">
+          <p class="page-kicker">AUTOMATIZACIONES BAJO CONTROL</p>
+          <h1 id="h-tasks">Tareas programadas</h1>
+          <p class="lead">Consulta qué ejecuta Windows, cuándo y con qué cuenta. Nada se ejecuta al abrir esta página.</p>
+          <div id="tasks-workspace"></div>
+        </section>
+        <section id="view-services" class="view" hidden aria-labelledby="h-services">
+          <p class="page-kicker">CONFIGURACIÓN DE INICIO · SIN INICIAR NI DETENER</p>
+          <h1 id="h-services">Servicios de Windows</h1>
+          <p class="lead">Consulta el inicio automático, retrasado, manual o deshabilitado. Cambiarlo puede afectar funciones y actualizaciones; cada cambio guarda el estado original.</p>
+          <div id="services-workspace"></div>
+        </section>
+        <section id="view-apps" class="view" hidden aria-labelledby="h-apps">
+          <p class="page-kicker">MENOS CARGA, MÁS CRITERIO</p>
+          <h1 id="h-apps">Aplicaciones instaladas</h1>
+          <p class="lead">Paquetes AppX/MSIX del usuario actual. Los programas Win32 tradicionales se gestionan desde Windows.</p>
+          <div id="apps-workspace"></div>
+        </section>
+        <section id="view-tools" class="view" hidden aria-labelledby="h-tools">
+          <p class="page-kicker">MANTENIMIENTO CON CONTEXTO</p>
+          <h1 id="h-tools">Herramientas de Windows</h1>
+          <p class="lead">Utilidades del sistema, papelera y puntos de restauración. Tú decides cuándo actuar.</p>
+          <div id="tools-workspace"></div>
+        </section>
+
         <!-- HISTORIAL -->
         <section id="view-history" class="view" hidden aria-labelledby="h-history">
           <h1 id="h-history">Historial y restaurar</h1>
-          <p class="lead">Ajustes aplicados actualmente. Puedes deshacer uno a uno o devolver Windows a su estado original.</p>
+          <p class="lead">Ajustes del catálogo guardados por Cands. Las herramientas de Windows tienen sus propios resultados y controles de recuperación.</p>
           <div class="row mb">
-            <button class="btn btn-danger" id="btn-full-restore">Restaurar todo al estado original</button>
+            <button class="btn btn-danger" id="btn-full-restore">Restaurar ajustes del catálogo</button>
           </div>
           <div class="list" id="history-log-container"></div>
+          <h2 class="section-title">Cambios de herramientas de Windows</h2>
+          <p class="muted small mb">Revisa cada operación en su herramienta. Restaurar el catálogo no reinstala aplicaciones ni recupera archivos eliminados.</p>
+          <div class="list" id="windows-changes"></div>
         </section>
 
       </main>
+        <aside class="equipment" id="equipment-panel" aria-labelledby="equipment-heading">
+          <div class="equipment-head"><h2 id="equipment-heading">Tu equipo</h2><button class="icon-btn" id="equipment-close" type="button" aria-label="Cerrar estado del equipo" hidden><svg class="ic ic-sm" aria-hidden="true"><use href="#i-x-circle"/></svg></button></div>
+          <p class="equipment-caption" id="telemetry-status">Esperando lecturas locales</p>
+          <div class="equipment-metrics">
+            <div class="usage"><div class="usage-label"><span><svg class="ic ic-sm" aria-hidden="true"><use href="#i-cpu"/></svg>Procesador</span><strong id="equipment-cpu">—</strong></div><div class="usage-track" aria-hidden="true"><span id="equipment-cpu-bar"></span></div></div>
+            <div class="usage"><div class="usage-label"><span><svg class="ic ic-sm" aria-hidden="true"><use href="#i-memory"/></svg>Memoria RAM</span><strong id="equipment-memory">—</strong></div><div class="usage-track" aria-hidden="true"><span id="equipment-memory-bar"></span></div></div>
+            <div class="usage"><div class="usage-label"><span><svg class="ic ic-sm" aria-hidden="true"><use href="#i-gpu"/></svg>GPU NVIDIA</span><strong id="equipment-gpu">—</strong></div><div class="usage-track" aria-hidden="true"><span id="equipment-gpu-bar"></span></div></div>
+          </div>
+          <div class="equipment-temperature"><span class="temperature-icon"><svg class="ic" aria-hidden="true"><use href="#i-thermometer"/></svg></span><div><span>Temperatura GPU</span><strong id="equipment-temperature">—</strong></div></div>
+          <section class="equipment-section" aria-labelledby="equipment-network-heading">
+            <h3 id="equipment-network-heading">Conexión</h3>
+            <dl class="equipment-readings"><div><dt>↓ Descarga</dt><dd id="equipment-download">—</dd></div><div><dt>↑ Subida</dt><dd id="equipment-upload">—</dd></div></dl>
+            <button class="equipment-ping" data-goto="network"><svg class="ic ic-sm" aria-hidden="true"><use href="#i-wifi"/></svg><span id="equipment-ping">Medir latencia</span></button>
+            <span class="equipment-caption" id="equipment-ping-note">Sin medición de red</span>
+          </section>
+          <section class="equipment-section equipment-mode" aria-labelledby="equipment-mode-heading">
+            <h3 id="equipment-mode-heading">Modo activo</h3>
+          <div class="dropdown" id="mode-dropdown">
+            <button class="btn btn-outline" id="mode-trigger" aria-haspopup="menu" aria-expanded="false" aria-controls="mode-menu">
+              <svg class="ic" aria-hidden="true"><use href="#i-layers"/></svg>
+              <span id="mode-label">Modo estándar</span>
+              <svg class="ic ic-sm" aria-hidden="true"><use href="#i-chevron-down"/></svg>
+            </button>
+            <div class="menu" id="mode-menu" role="menu" popover="manual" hidden></div>
+          </div>
+            <p class="equipment-caption" id="equipment-mode-description">Sin perfil aplicado</p>
+          </section>
+          <details class="sensor-info"><summary>Acerca de las lecturas</summary><p>CPU y RAM del sistema. GPU y temperatura mediante NVIDIA, si está disponible. Tráfico de adaptadores físicos activos. «—» significa sin datos; la primera muestra necesita un intervalo. Actualización cada 5 s mientras la app está visible.</p></details>
+        </aside>
+      </div>
     </div>
   </div>
+  <dialog class="equipment-dialog" id="equipment-dialog" aria-labelledby="equipment-heading"></dialog>
 
   <!-- Confirm dialog -->
   <div id="confirm-modal" class="modal" hidden>
@@ -468,6 +592,6 @@
 
   <div id="toast-container" role="status" aria-live="polite"></div>
 
-  <script src="app.js"></script>
+  <script type="module" src="app.js"></script>
 </body>
 </html>

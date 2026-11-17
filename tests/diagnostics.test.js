@@ -1,5 +1,6 @@
 import { test, describe, beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
+import os from 'node:os';
 import { DiagnosticsScanner } from '../src/engine/diagnostics.js';
 
 describe('DiagnosticsScanner', () => {
@@ -53,6 +54,21 @@ describe('DiagnosticsScanner', () => {
     assert.strictEqual(hw.totalRamGB, 16);
     assert.strictEqual(hw.isDualChannel, false);
     assert.ok(hw.recommendations.some(r => r.includes('canal simple')));
+  });
+
+  test('unknown RAM modules, disks and GPU stay unknown without single-channel advice', async () => {
+    mockWmi.memory = [];
+    mockWmi.gpus = [];
+    mockWmi.disks = [];
+    const hw = await scanner.scanHardware();
+    assert.equal(hw.totalRamGB, Math.round(os.totalmem() / (1024 ** 3)));
+    assert.equal(hw.ramSticks, 0);
+    assert.equal(hw.ramChannels, 'No disponible');
+    assert.equal(hw.isDualChannel, false);
+    assert.equal(hw.gpu, null);
+    assert.deepEqual(hw.allGpus, []);
+    assert.deepEqual(hw.disks, []);
+    assert.ok(!hw.recommendations.some(r => r.includes('canal simple')));
   });
 
   test('scanEventLogs identifies BSODs and GPU TDR resets', async () => {

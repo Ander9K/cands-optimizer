@@ -1,0 +1,76 @@
+name: Signed Windows release
+
+on:
+  push:
+    tags:
+      - 'v*'
+
+permissions:
+  contents: read
+
+jobs:
+  release:
+    runs-on: windows-latest
+    steps:
+      - name: Check out private source
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Validate tag and prepare signing certificate
+        shell: pwsh
+        env:
+          RELEASE_TAG: ${{ github.ref_name }}
+          WINDOWS_SIGNING_PFX_BASE64: ${{ secrets.WINDOWS_SIGNING_PFX_BASE64 }}
+        run: |
+          $tagCommit = & git rev-parse "$($env:RELEASE_TAG)^{commit}"
+          if ($LASTEXITCODE -ne 0) { throw 'Release tag does not resolve to a commit.' }
+          & git merge-base --is-ancestor $tagCommit origin/master
+          if ($LASTEXITCODE -ne 0) { throw 'Release tags must target a commit reachable from master.' }
+          $version = node -p "require('./package.json').version"
+          if ($env:RELEASE_TAG -cne "v$version") { throw "Tag $env:RELEASE_TAG does not match package version $version." }
+          if (-not $env:WINDOWS_SIGNING_PFX_BASE64) { throw 'Configure the WINDOWS_SIGNING_PFX_BASE64 Actions secret before releasing.' }
+          $certificatePath = Join-Path $env:RUNNER_TEMP 'cands-signing.pfx'
+          $certificateBytes = [Convert]::FromBase64String($env:WINDOWS_SIGNING_PFX_BASE64)
+          [IO.File]::WriteAllBytes($certificatePath, $certificateBytes)
+          Add-Content -Path $env:GITHUB_ENV -Value "CSC_LINK=$certificatePath"
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Run tests
+        run: npm test
+
+      - name: Build and sign NSIS installer
+        env:
+          CSC_KEY_PASSWORD: ${{ secrets.WINDOWS_SIGNING_PFX_PASSWORD }}
+        run: npm run package
+
+      - name: Publish signed update release
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ secrets.CANDS_UPDATE_RELEASE_TOKEN }}
+          RELEASE_TAG: ${{ github.ref_name }}
+        run: |
+          if (-not $env:GH_TOKEN) { throw 'Configure CANDS_UPDATE_RELEASE_TOKEN with Contents: read/write access to Ander9K/cands-optimizer-updates.' }
+          $assets = @(Get-ChildItem dist -File | Where-Object { $_.Name -eq 'latest.yml' -or $_.Name -match '\.(exe|blockmap)$' } | ForEach-Object { $_.FullName })
+          if (-not ($assets | Where-Object { [IO.Path]::GetFileName($_) -eq 'latest.yml' })) { throw 'electron-builder did not produce latest.yml.' }
+          if (-not ($assets | Where-Object { $_ -match '\.exe$' })) { throw 'electron-builder did not produce the signed Windows installer.' }
+          if (-not ($assets | Where-Object { $_ -match '\.blockmap$' })) { throw 'electron-builder did not produce the NSIS update blockmap.' }
+          $existingDraft = & gh release view $env:RELEASE_TAG --repo Ander9K/cands-optimizer-updates --json isDraft --jq .isDraft 2>$null
+          $viewExitCode = $LASTEXITCODE
+          if ($viewExitCode -eq 0 -and $existingDraft -ne 'true') { throw 'This release is already published. Bump the package version and use a new tag.' }
+          if ($viewExitCode -eq 0) {
+            & gh release upload $env:RELEASE_TAG @assets --repo Ander9K/cands-optimizer-updates --clobber
+          } else {
+            & gh release create $env:RELEASE_TAG @assets --repo Ander9K/cands-optimizer-updates --target main --draft --title "Cands Optimizer $env:RELEASE_TAG" --generate-notes
+          }
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          & gh release edit $env:RELEASE_TAG --repo Ander9K/cands-optimizer-updates --draft=false --latest
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }

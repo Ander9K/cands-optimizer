@@ -1,14 +1,20 @@
 {
   "name": "cands-optimizer",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "Cands Optimizer - Autonomous, fully-reversible Windows Optimization Suite",
+  "productName": "Cands Optimizer",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/Ander9K/cands-optimizer.git"
+  },
   "main": "electron/main.mjs",
   "type": "module",
   "scripts": {
     "test": "node --test tests/*.test.js",
     "start": "electron .",
     "server": "node src/server.js",
-    "package": "node scripts/package.mjs"
+    "package": "electron-builder --win nsis --publish never",
+    "package:dir": "electron-builder --win dir --publish never"
   },
   "keywords": [
     "optimizer",
@@ -19,7 +25,53 @@
   "author": "Cands",
   "license": "MIT",
   "devDependencies": {
-    "@electron/packager": "^20.3.0",
-    "electron": "^45.3.2"
+    "electron": "^45.3.2",
+    "electron-builder": "26.18.1"
+  },
+  "dependencies": {
+    "electron-updater": "6.8.12"
+  },
+  "build": {
+    "appId": "com.cands.optimizer",
+    "productName": "Cands Optimizer",
+    "asar": true,
+    "directories": {
+      "output": "dist"
+    },
+    "files": [
+      "electron/**/*",
+      "src/**/*",
+      "build/icon.ico",
+      "build/icon.png",
+      "package.json"
+    ],
+    "artifactName": "Cands-Optimizer-Setup-${version}.${ext}",
+    "win": {
+      "target": [
+        {
+          "target": "nsis",
+          "arch": ["x64"]
+        }
+      ],
+      "icon": "build/icon.ico",
+      "requestedExecutionLevel": "requireAdministrator",
+      "forceCodeSigning": true,
+      "publish": [
+        {
+          "provider": "github",
+          "owner": "Ander9K",
+          "repo": "cands-optimizer-updates",
+          "releaseType": "release"
+        }
+      ]
+    },
+    "nsis": {
+      "oneClick": false,
+      "perMachine": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "deleteAppDataOnUninstall": false
+    }
   }
 }

@@ -1,4 +1,5 @@
 // Cands Optimizer — frontend
+import { createWindowsTools } from './windows-tools.js';
 const token = window.__NOVA_TOKEN__ || '';
 
 /* ---------- helpers ---------- */
@@ -80,14 +81,16 @@ function showConfirm(title, message, onConfirm) {
 
 /* ---------- state ---------- */
 const TABS = {
-  dashboard: 'Inicio', modes: 'Modos 1 clic', catalog: 'Catálogo de tweaks', gamecenter: 'Centro de juegos',
-  cleaner: 'Limpieza profunda', network: 'Red y DNS', lab: 'Laboratorio A/B', aim: 'Puntería y calentamiento',
-  history: 'Historial y restaurar'
+  dashboard: 'Inicio', modes: 'Modos 1 clic', catalog: 'Ajustes de Windows', graphics: 'Gráficos y pantalla',
+  gamecenter: 'Centro de juegos', cleaner: 'Limpieza', network: 'Red y DNS', lab: 'Laboratorio A/B',
+  aim: 'Entrenamiento', startup: 'Inicio de Windows', tasks: 'Tareas programadas', services: 'Servicios',
+  apps: 'Aplicaciones', tools: 'Herramientas', history: 'Mis cambios'
 };
 const MODE_ICON = { gaming: 'gamepad', competitive: 'crosshair', ultimate: 'rocket', work: 'briefcase', battery: 'battery' };
 const TAB_ICON = {
-  dashboard: 'home', modes: 'zap', catalog: 'sliders', gamecenter: 'gamepad', cleaner: 'database',
-  network: 'wifi', lab: 'flask', aim: 'crosshair', history: 'history'
+  dashboard: 'home', modes: 'zap', catalog: 'sliders', graphics: 'gpu', gamecenter: 'gamepad', cleaner: 'database',
+  network: 'wifi', lab: 'flask', aim: 'crosshair', startup: 'boot', tasks: 'calendar', services: 'activity',
+  apps: 'apps', tools: 'gear', history: 'history'
 };
 
 let currentTab = 'dashboard';
@@ -110,6 +113,8 @@ function focusHeading(tab) {
 
 function navigate(tab, { focus = true } = {}) {
   if (!TABS[tab]) return;
+  if (equipmentDialog.open) equipmentDialog.close();
+  windowsTools.closeDialogs();
   if (currentTab === 'aim' && tab !== 'aim') endAim(false);
   if (currentTab === 'network' && tab !== 'network') netRun.stop = true;
   currentTab = tab;
@@ -128,10 +133,12 @@ function navigate(tab, { focus = true } = {}) {
   if (tab === 'dashboard') { loadStatus(); loadDiagnostics(); }
   if (tab === 'modes') renderModes();
   if (tab === 'catalog') loadCatalog();
+  if (tab === 'graphics') loadGraphics();
   if (tab === 'gamecenter') loadGameCenter();
   if (tab === 'cleaner') resetCleaner();
-  if (tab === 'network') loadNetTargets();
+  if (tab === 'network') { loadNetTargets(); loadNetworkOptimizers(); }
   if (tab === 'history') loadHistory();
+  windowsTools.load(tab);
 }
 
 $$('.nav-item').forEach((btn) => {
@@ -145,6 +152,67 @@ document.addEventListener('click', (e) => {
 window.addEventListener('hashchange', () => {
   const h = location.hash.slice(1);
   if (TABS[h] && h !== currentTab) navigate(h);
+});
+
+/* ---------- equipment ---------- */
+const equipmentPanel = $('#equipment-panel');
+const equipmentDialog = $('#equipment-dialog');
+const equipmentOpen = $('#equipment-open');
+const compactEquipment = matchMedia('(max-width: 1199px)');
+equipmentOpen.addEventListener('click', () => {
+  equipmentDialog.appendChild(equipmentPanel);
+  $('#equipment-close').hidden = false;
+  equipmentDialog.showModal();
+});
+$('#equipment-close').addEventListener('click', () => equipmentDialog.close());
+equipmentDialog.addEventListener('close', () => {
+  setMenu(false);
+  $('#equipment-close').hidden = true;
+  $('#workspace-body').appendChild(equipmentPanel);
+});
+compactEquipment.addEventListener('change', () => { if (equipmentDialog.open) equipmentDialog.close(); });
+
+const rateFormat = new Intl.NumberFormat('es-ES', { maximumFractionDigits: 1 });
+function trafficText(value) {
+  if (!Number.isFinite(value) || value < 0) return '—';
+  if (value >= 1048576) return `${rateFormat.format(value / 1048576)} MiB/s`;
+  if (value >= 1024) return `${rateFormat.format(value / 1024)} KiB/s`;
+  return `${Math.round(value)} B/s`;
+}
+
+function renderTelemetry(data) {
+  const fresh = Number.isFinite(data.sampledAt);
+  const readings = { cpu: data.cpuPercent, memory: data.memoryPercent, gpu: data.gpu?.usagePercent };
+  for (const [name, reading] of Object.entries(readings)) {
+    const available = fresh && Number.isFinite(reading) && reading >= 0 && reading <= 100;
+    $(`#equipment-${name}`).textContent = available ? `${reading} %` : '—';
+    const bar = $(`#equipment-${name}-bar`);
+    bar.style.width = available ? `${reading}%` : '0';
+    bar.parentElement.classList.toggle('is-missing', !available);
+  }
+  $('#equipment-gpu').title = data.gpu?.name || 'Sensor NVIDIA no disponible';
+  $('#equipment-temperature').textContent = fresh && Number.isFinite(data.gpu?.temperatureC) ? `${data.gpu.temperatureC} °C` : '—';
+  $('#equipment-temperature').title = data.gpu?.name || 'Sensor NVIDIA no disponible';
+  $('#equipment-download').textContent = fresh ? trafficText(data.downloadBps) : '—';
+  $('#equipment-upload').textContent = fresh ? trafficText(data.uploadBps) : '—';
+  $('#telemetry-status').textContent = document.hidden ? 'Lecturas en pausa' : fresh ? 'Lecturas locales · cada 5 s' : 'Lecturas no disponibles';
+}
+
+let telemetryTimer, telemetryBusy = false;
+async function loadTelemetry() {
+  if (document.hidden || telemetryBusy) return;
+  telemetryBusy = true;
+  try { renderTelemetry(await api('/api/telemetry')); }
+  finally {
+    telemetryBusy = false;
+    clearTimeout(telemetryTimer);
+    if (!document.hidden) telemetryTimer = setTimeout(loadTelemetry, 5000);
+  }
+}
+document.addEventListener('visibilitychange', () => {
+  clearTimeout(telemetryTimer);
+  if (document.hidden) $('#telemetry-status').textContent = 'Lecturas en pausa';
+  else loadTelemetry();
 });
 
 /* ---------- dashboard ---------- */
@@ -164,6 +232,7 @@ async function loadSystem() {
   const s = await api('/api/system');
   $('#pill-admin').hidden = s.isAdmin !== true;
   $('#pill-noadmin').hidden = s.isAdmin !== false;
+  windowsTools.setAdmin(s.isAdmin === true);
 }
 
 const RING_C = 326.7;
@@ -201,8 +270,8 @@ async function loadDiagnostics() {
   const hw = diag.hardware;
   if (!hw) return;
 
-  $('#hw-cpu').textContent = hw.cpu?.name || '–';
-  $('#hw-gpu').textContent = hw.gpu?.name || '–';
+  $('#hw-cpu').textContent = hw.cpu?.name || 'CPU no disponible';
+  $('#hw-gpu').textContent = hw.gpu?.name || 'GPU no disponible';
   const disk = hw.disks && hw.disks[0];
   $('#hw-disk').textContent = disk ? `${disk.mediaType || 'Disco'} · ${disk.sizeGB || '–'} GB` : '–';
   $('#stat-ram').textContent = hw.totalRamGB ? `${hw.totalRamGB} GB` : '–';
@@ -240,6 +309,7 @@ async function loadProfiles() {
 function updateModeLabel() {
   const p = profiles.find((x) => x.id === currentModeId);
   $('#mode-label').textContent = p ? `Modo ${p.name}` : 'Modo estándar';
+  $('#equipment-mode-description').textContent = p ? p.description : 'Sin perfil aplicado';
   if (modeMenu.hidden) buildModeMenu(); // never rebuild under the user's focus
 }
 
@@ -262,16 +332,18 @@ async function applyProfile(p, btn) {
 
 function restoreDefaults() {
   showConfirm(
-    'Restaurar estado original',
-    'Se deshacerán todos los ajustes aplicados por Cands Optimizer y se restaurará el plan de energía equilibrado.',
+    'Restaurar ajustes del catálogo',
+    'Se desharán los ajustes del catálogo aplicados por Cands y se activará el plan equilibrado. No reinstala aplicaciones, restaura tareas eliminadas ni recupera archivos limpiados. Revisa esas operaciones en sus herramientas.',
     async () => {
       const res = await api('/api/profile/restore', 'POST');
-      if (!res.success) { showToast('No se pudo restaurar', res.error || 'Error desconocido', 'error'); return; }
-      showToast('Restauración completa', `${res.revertedCount} ajustes deshechos.`, 'success');
+      if (!res.success) showToast('Restauración incompleta', res.error || 'Revisa los ajustes pendientes antes de volver a intentarlo.', 'error');
+      else showToast('Restauración completa', `${res.revertedCount} ajustes deshechos.`, 'success');
       await loadStatus();
       if (currentTab === 'catalog') loadCatalog();
       if (currentTab === 'modes') renderModes();
       if (currentTab === 'history') loadHistory();
+      if (currentTab === 'network') loadNetworkOptimizers();
+      if (currentTab === 'graphics') loadGraphics();
     }
   );
 }
@@ -311,9 +383,16 @@ function buildModeMenu() {
 }
 
 function setMenu(open) {
+  if (!open) modeMenu.hidePopover();
   modeMenu.hidden = !open;
   modeTrigger.setAttribute('aria-expanded', String(open));
-  if (open) $('button', modeMenu)?.focus();
+  if (open) {
+    const rect = modeTrigger.getBoundingClientRect();
+    modeMenu.style.right = `${Math.max(12, window.innerWidth - rect.right)}px`;
+    modeMenu.style.bottom = `${Math.max(12, window.innerHeight - rect.top + 8)}px`;
+    modeMenu.showPopover();
+    $('button', modeMenu)?.focus();
+  }
 }
 
 modeTrigger.addEventListener('click', () => setMenu(modeMenu.hidden));
@@ -321,7 +400,8 @@ modeMenu.addEventListener('click', (e) => {
   const item = e.target.closest('button[data-mode]');
   if (!item) return;
   setMenu(false);
-  modeTrigger.focus();
+  if (equipmentDialog.open) { equipmentDialog.close(); equipmentOpen.focus(); }
+  else modeTrigger.focus();
   const id = item.dataset.mode;
   if (id === (currentModeId || '')) return;
   if (!id) restoreDefaults();
@@ -332,10 +412,115 @@ modeMenu.addEventListener('keydown', (e) => {
   const i = items.indexOf(document.activeElement);
   if (e.key === 'ArrowDown') { e.preventDefault(); items[(i + 1) % items.length].focus(); }
   if (e.key === 'ArrowUp') { e.preventDefault(); items[(i - 1 + items.length) % items.length].focus(); }
-  if (e.key === 'Escape') { setMenu(false); modeTrigger.focus(); }
+  if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); setMenu(false); modeTrigger.focus(); }
+  if (e.key === 'Tab') { setMenu(false); modeTrigger.focus(); }
 });
 document.addEventListener('click', (e) => {
   if (!modeMenu.hidden && !e.target.closest('#mode-dropdown')) setMenu(false);
+});
+window.addEventListener('resize', () => { if (!modeMenu.hidden) setMenu(false); });
+
+/* ---------- graphics ---------- */
+const GRAPHICS_ICONS = { perf_hags: 'gpu', perf_gamemode: 'gamepad', perf_gamedvr: 'play', priv_nvidia_telemetry: 'shield' };
+let graphicsData = null, graphicsBusy = false, graphicsRequest = 0;
+
+async function loadGraphics() {
+  const request = ++graphicsRequest;
+  $('#graphics-state').hidden = false;
+  $('#graphics-message').textContent = 'Leyendo los ajustes…';
+  $('#graphics-retry').hidden = true;
+  const data = await api('/api/graphics');
+  if (request !== graphicsRequest) return;
+  if (!Array.isArray(data.tweaks)) {
+    $('#graphics-content').hidden = true;
+    $('#graphics-message').textContent = data.error || 'No se pudieron leer los ajustes.';
+    $('#graphics-retry').hidden = false;
+    return;
+  }
+  graphicsData = data;
+  $('#graphics-state').hidden = true;
+  $('#graphics-content').hidden = false;
+  $('#graphics-gpu').textContent = data.gpu?.name || 'GPU no disponible';
+  $('#graphics-driver').textContent = data.gpu?.driverVersion ? `Controlador ${data.gpu.driverVersion}` : 'Información del controlador no disponible';
+  $('#graphics-panel').hidden = !data.canOpenPanel;
+  $('#graphics-vendor-guide').textContent = data.canOpenPanel
+    ? 'En NVIDIA, abre «Administrar la configuración 3D» y selecciona «Configuración de programa». Ajusta solo el juego que quieras probar.'
+    : 'Abre la aplicación de tu fabricante desde Windows. La disponibilidad de cada opción depende de la GPU, el controlador y el juego.';
+  renderGraphics();
+}
+
+function renderGraphics() {
+  const applied = graphicsData.tweaks.filter((t) => t.isApplied);
+  $('#graphics-change-count').textContent = applied.length;
+  const tiles = $('#graphics-tiles');
+  tiles.replaceChildren();
+  for (const tweak of graphicsData.tweaks) {
+    const tile = document.createElement('article');
+    tile.className = `card graphics-tile${tweak.isApplied ? ' is-applied' : ''}`;
+    tile.innerHTML = `<div class="graphics-tile-head">${icon(GRAPHICS_ICONS[tweak.id])}<label class="switch"><input id="graphics-${escapeHtml(tweak.id)}" type="checkbox" role="switch" aria-labelledby="title-${escapeHtml(tweak.id)}" aria-describedby="desc-${escapeHtml(tweak.id)}" ${tweak.isApplied ? 'checked' : ''} ${graphicsBusy ? 'disabled' : ''}><span class="track"></span></label></div>
+      <h3 id="title-${escapeHtml(tweak.id)}">${escapeHtml(tweak.title)}</h3>
+      <p id="desc-${escapeHtml(tweak.id)}">${escapeHtml(tweak.desc)}</p>
+      <div class="graphics-tile-meta"><span class="${tweak.status === 'pending' ? 'warn' : tweak.isApplied ? 'applied' : ''}">${tweak.status === 'pending' ? 'Restauración pendiente' : tweak.isApplied ? 'Aplicado por Cands' : 'Sin aplicar en Cands'}</span>${tweak.restart === 'reboot' ? '<span class="warn">· Requiere reinicio</span>' : ''}</div>`;
+    const input = $('input', tile);
+    input.addEventListener('change', () => {
+      const want = input.checked;
+      input.checked = tweak.isApplied;
+      confirmGraphicsChange(tweak, want);
+    });
+    tiles.appendChild(tile);
+  }
+  const changes = $('#graphics-applied');
+  changes.innerHTML = applied.length ? '' : `<div class="empty-state">${icon('history')}<strong>Aún no has aplicado ajustes gráficos</strong><p class="muted">Solo aparecerán aquí los cambios guardados por Cands.</p></div>`;
+  for (const tweak of applied) {
+    const row = document.createElement('div');
+    row.className = 'item';
+    row.innerHTML = `<div class="item-main"><div class="item-title">${escapeHtml(tweak.title)}</div><p class="item-desc">${tweak.status === 'pending' ? 'La copia guardada se conserva. Vuelve a intentar restaurarla.' : 'Valores anteriores guardados para restaurar.'}</p></div><button class="btn btn-outline btn-sm" ${graphicsBusy ? 'disabled' : ''}>Deshacer</button>`;
+    $('button', row).addEventListener('click', () => confirmGraphicsChange(tweak, false));
+    changes.appendChild(row);
+  }
+}
+
+function confirmGraphicsChange(tweak, want) {
+  if (graphicsBusy) return;
+  const details = want
+    ? [tweak.desc, tweak.tip, ...(tweak.breaks || []).map((s) => `Puede afectar a: ${s}`), 'Se guardarán los valores anteriores. No se reiniciará el equipo automáticamente.'].filter(Boolean).join(' ')
+    : 'Se restaurarán los valores guardados antes de aplicar este ajuste. Si requiere reiniciar, tendrás que hacerlo manualmente.';
+  showConfirm(want ? `Aplicar: ${tweak.title}` : `Deshacer: ${tweak.title}`, details, async () => {
+    graphicsBusy = true;
+    renderGraphics();
+    const res = await api(want ? '/api/tweak/apply' : '/api/tweak/revert', 'POST', { tweakId: tweak.id });
+    graphicsBusy = false;
+    showToast(res.success ? (want ? 'Ajuste aplicado' : 'Valores restaurados') : 'No se pudo completar el cambio',
+      res.success ? (tweak.restart === 'reboot' ? 'Reinicia Windows para completar el cambio.' : tweak.title) : res.error || 'Prueba con permisos de administrador.',
+      res.success ? 'success' : 'error');
+    await loadStatus();
+    if (currentTab === 'graphics') {
+      await loadGraphics();
+      if (document.activeElement === document.body) {
+        const input = $(`#graphics-${tweak.id}`);
+        const undo = $('#graphics-applied button');
+        const target = input?.offsetParent ? input : undo?.offsetParent ? undo : $('[data-graphics-view][aria-pressed="true"]');
+        target?.focus({ preventScroll: true });
+      }
+    }
+  });
+}
+
+$$('[data-graphics-view]').forEach((button) => button.addEventListener('click', () => {
+  $$('[data-graphics-view]').forEach((b) => {
+    const selected = b === button;
+    b.setAttribute('aria-pressed', String(selected));
+    $(`#graphics-${b.dataset.graphicsView}`).hidden = !selected;
+  });
+}));
+$('#graphics-retry').addEventListener('click', loadGraphics);
+$('#graphics-panel').addEventListener('click', async () => {
+  const button = $('#graphics-panel');
+  button.disabled = true;
+  const res = await api('/api/graphics/panel', 'POST');
+  button.disabled = false;
+  showToast(res.success ? 'Apertura solicitada' : 'Panel de NVIDIA no disponible',
+    res.success ? 'El panel se abre en una ventana independiente.' : res.error || 'Comprueba que el panel esté instalado.', res.success ? 'info' : 'error');
 });
 
 /* ---------- catalog ---------- */
@@ -375,13 +560,102 @@ function resetCatalogFilters() {
   loadCatalog().then(() => $('#catalog-search').focus());
 }
 
+function catalogBadges(t) {
+  return [
+    `<span class="badge">${escapeHtml(catLabel(t.sec))}</span>`,
+    t.restart === 'reboot' ? '<span class="badge warn">Reinicio</span>' : '',
+    (t.profile === 'high' || t.profile === 'max') ? '<span class="badge">Avanzado</span>' : '',
+    t.risk === 'Seguridad' ? '<span class="badge warn">Seguridad</span>' : ''
+  ].join('');
+}
+
+async function changeCatalogChoice(group, select, selectedValue) {
+  const members = allTweaks.filter((tweak) => tweak.choiceGroup === group);
+  const active = members.find((tweak) => tweak.isApplied);
+  const target = members.find((tweak) => tweak.choiceValue === selectedValue);
+  if (active === target) return;
+  select.disabled = true;
+
+  const update = async (tweak, want) => api(want ? '/api/tweak/apply' : '/api/tweak/revert', 'POST', { tweakId: tweak.id });
+  try {
+    if (active) {
+      const reverted = await update(active, false);
+      if (!reverted.success) throw new Error(reverted.error || 'No se pudo restaurar el valor anterior.');
+      active.isApplied = false;
+    }
+    if (target) {
+      const applied = await update(target, true);
+      if (!applied.success) throw new Error(applied.error || 'No se pudo aplicar la opción.');
+      target.isApplied = true;
+    }
+    showToast(target ? 'Opción aplicada' : 'Valor original restaurado', target?.choiceLabel || active?.choiceTitle || 'Ajuste de Windows', target ? 'success' : 'info');
+  } catch (error) {
+    showToast('No se pudo cambiar la opción', error.message, 'error');
+  } finally {
+    await loadCatalog();
+    await loadStatus();
+  }
+}
+
+function renderChoiceGroup(group) {
+  const members = allTweaks.filter((tweak) => tweak.choiceGroup === group);
+  const active = members.find((tweak) => tweak.isApplied);
+  const title = members[0].choiceTitle || members[0].title;
+  const row = document.createElement('div');
+  row.className = 'item catalog-choice-row';
+  row.innerHTML = `
+    <div class="item-main">
+      <div class="item-title">${escapeHtml(title)}${catalogBadges(members[0])}</div>
+      <p class="item-desc">${escapeHtml(members[0].desc || '')}</p>
+      <p class="muted small">Al cambiar de opción, Cands restaura primero el valor original guardado.</p>
+    </div>
+    <label class="catalog-choice-control"><span class="sr-only">${escapeHtml(title)}</span>
+      <select class="input" data-choice-group="${escapeHtml(group)}" aria-label="${escapeHtml(title)}">
+        <option value="">Usar valor original</option>
+        ${members.map((tweak) => `<option value="${escapeHtml(tweak.choiceValue)}">${escapeHtml(tweak.choiceLabel || tweak.title)}</option>`).join('')}
+      </select>
+    </label>`;
+  const select = $('select', row);
+  select.value = active?.choiceValue || '';
+  select.addEventListener('change', () => {
+    const target = members.find((tweak) => tweak.choiceValue === select.value);
+    const selected = select.value;
+    select.value = active?.choiceValue || '';
+    const apply = () => changeCatalogChoice(group, select, selected);
+    if (target?.requiresConfirmation) showConfirm(target.title, target.confirmText || 'Confirma esta modificación de Windows.', apply);
+    else apply();
+  });
+  return row;
+}
+
+async function changeCatalogToggle(tweak, input, want) {
+  const perform = async () => {
+    input.disabled = true;
+    const result = await api(want ? '/api/tweak/apply' : '/api/tweak/revert', 'POST', { tweakId: tweak.id });
+    input.disabled = false;
+    if (result.success) {
+      tweak.isApplied = want;
+      $('#catalog-count').textContent = catalogCountText($$('.item', $('#tweaks-container')).length);
+      showToast(want ? 'Ajuste aplicado' : 'Ajuste revertido', tweak.title, want ? 'success' : 'info');
+    } else {
+      input.checked = !want;
+      showToast('No se pudo cambiar el ajuste', result.error || 'Prueba a abrir la app como administrador.', 'error');
+    }
+    await loadStatus();
+  };
+  if (want && tweak.requiresConfirmation) {
+    input.checked = tweak.isApplied;
+    showConfirm(tweak.title, tweak.confirmText || 'Confirma esta modificación de Windows.', perform);
+  } else perform();
+}
+
 function renderCatalog() {
   const box = $('#tweaks-container');
   const q = searchQuery.toLowerCase();
   const rows = allTweaks.filter((t) =>
     (currentCategory === 'all' || t.sec === currentCategory) &&
     (!onlyActive || t.isApplied) &&
-    (!q || t.title.toLowerCase().includes(q) || (t.desc || '').toLowerCase().includes(q)));
+    (!q || [t.title, t.desc, t.choiceTitle, t.choiceLabel].some((value) => (value || '').toLowerCase().includes(q))));
   $('#catalog-count').textContent = catalogCountText(rows.length);
 
   if (!rows.length) {
@@ -393,36 +667,24 @@ function renderCatalog() {
     return;
   }
   box.innerHTML = '';
+  const renderedGroups = new Set();
   rows.forEach((t) => {
+    if (t.choiceGroup) {
+      if (renderedGroups.has(t.choiceGroup)) return;
+      renderedGroups.add(t.choiceGroup);
+      box.appendChild(renderChoiceGroup(t.choiceGroup));
+      return;
+    }
     const row = document.createElement('div');
     row.className = 'item';
-    const badges = [
-      `<span class="badge">${escapeHtml(catLabel(t.sec))}</span>`,
-      t.restart === 'reboot' ? '<span class="badge warn">Reinicio</span>' : '',
-      (t.profile === 'high' || t.profile === 'max') ? '<span class="badge">Avanzado</span>' : ''
-    ].join('');
     row.innerHTML = `
       <div class="item-main">
-        <div class="item-title">${escapeHtml(t.title)}${badges}</div>
+        <div class="item-title">${escapeHtml(t.title)}${catalogBadges(t)}</div>
         <div class="item-desc">${escapeHtml(t.desc)}</div>
       </div>
       <label class="switch"><input type="checkbox" role="switch" aria-label="${escapeHtml(t.title)}" ${t.isApplied ? 'checked' : ''}><span class="track"></span></label>`;
     const input = $('input', row);
-    input.addEventListener('change', async () => {
-      const want = input.checked;
-      input.disabled = true;
-      const res = await api(want ? '/api/tweak/apply' : '/api/tweak/revert', 'POST', { tweakId: t.id });
-      input.disabled = false;
-      if (res.success) {
-        t.isApplied = want;
-        $('#catalog-count').textContent = catalogCountText(rows.length);
-        showToast(want ? 'Ajuste aplicado' : 'Ajuste revertido', t.title, want ? 'success' : 'info');
-      } else {
-        input.checked = !want;
-        showToast('No se pudo cambiar el ajuste', res.error || 'Prueba a abrir la app como administrador.', 'error');
-      }
-      loadStatus();
-    });
+    input.addEventListener('change', () => changeCatalogToggle(t, input, input.checked));
     box.appendChild(row);
   });
 }
@@ -589,9 +851,9 @@ $('#btn-scan-cleaner').addEventListener('click', async () => {
     row.innerHTML = `
       <div class="item-main">
         <div class="item-title">${escapeHtml(t.name)}<span class="badge">${escapeHtml(t.mb)} MB · ${t.files} archivos</span></div>
-        <div class="item-desc">${escapeHtml(t.desc)}</div>
+        <div class="item-desc">${escapeHtml(t.desc)}${t.warnings?.length ? `<p class="warn-text small">${t.warnings.map(escapeHtml).join(' ')}</p>` : ''}${t.skippedFiles ? `<p class="warn-text small">${t.skippedFiles} archivos no accesibles durante el análisis.</p>` : ''}</div>
       </div>
-      <label class="switch"><input type="checkbox" role="switch" aria-label="${escapeHtml(t.name)}" checked data-target-id="${escapeHtml(t.id)}" data-mb="${escapeHtml(t.mb)}"><span class="track"></span></label>`;
+      <label class="switch"><input type="checkbox" role="switch" aria-label="${escapeHtml(t.name)}" ${t.recommended === false ? '' : 'checked'} data-target-id="${escapeHtml(t.id)}" data-mb="${escapeHtml(t.mb)}"><span class="track"></span></label>`;
     box.appendChild(row);
   });
   $('#cleaner-filters').hidden = data.targets.length === 0;
@@ -622,7 +884,7 @@ $('#btn-run-cleaner').addEventListener('click', () => {
       btn.disabled = true; btn.textContent = 'Limpiando…';
       const res = await api('/api/cleaner/clean', 'POST', { targetIds: checked.map((c) => c.dataset.targetId) });
       if (!res.success) {
-        showToast('No se pudo limpiar', res.error || 'Error desconocido', 'error');
+        showToast(res.partial ? 'Limpieza parcial' : 'No se pudo limpiar', res.error || `${res.freedMb || 0} MB liberados; ${res.skippedFiles || 0} archivos omitidos. Revisa los resultados antes de repetir.`, 'error');
         updateCleanerSelection();
         return;
       }
@@ -640,10 +902,94 @@ const netRun = { active: null, stop: false };
 const sleepMs = (ms) => new Promise((r) => setTimeout(r, ms));
 const setLabel = (btn, text) => { const s = $('span', btn); if (s) s.textContent = text; };
 const NET_BUTTONS = ['#btn-ping', '#btn-stability', '#btn-bufferbloat', '#btn-audit', '#btn-benchmark-dns'];
+let netOptimizerBusy = false;
+let netOptimizerLoad = 0;
+
+function optimizerButtonDisabled(button) {
+  return netOptimizerBusy || netRun.active !== null || button.dataset.blocked === 'true';
+}
+
+async function loadNetworkOptimizers(focusId = null) {
+  const sequence = ++netOptimizerLoad;
+  const box = $('#net-optimizer-content');
+  const detailsOpen = $('details', box)?.open || false;
+  box.setAttribute('aria-busy', 'true');
+  box.innerHTML = '<p class="muted">Cargando ajustes…</p>';
+  const data = await api('/api/network/optimizers');
+  if (sequence !== netOptimizerLoad) return;
+  box.setAttribute('aria-busy', 'false');
+  if (!Array.isArray(data.optimizers)) {
+    box.innerHTML = `<p class="alert bad" role="alert">${escapeHtml(data.error || 'No se pudieron cargar los ajustes. Pulsa «Actualizar estado» para volver a intentarlo.')}</p>`;
+    return;
+  }
+  if (!data.optimizers.length) {
+    box.innerHTML = '<p class="empty-text">No hay ajustes de red disponibles en este catálogo.</p>';
+    return;
+  }
+  box.innerHTML = '<div class="list" id="net-recommended"></div><details class="optimizer-details"><summary>Ajustes situacionales</summary><p class="muted note">Solo si resuelven un problema que has medido. Revisa sus efectos antes de aplicar.</p><div class="list" id="net-situational"></div></details>';
+  $('details', box).open = detailsOpen;
+  data.optimizers.forEach((t) => {
+    const blocked = t.isApplied && !t.canRestore;
+    const row = document.createElement('div');
+    row.className = 'item optimizer-row';
+    row.innerHTML = `
+      <div class="item-main">
+        <div class="item-title">${escapeHtml(t.title)}${t.isApplied ? `<span class="badge ${t.restoreRequired ? 'warn' : 'ok'}">${t.restoreRequired ? 'Restauración pendiente' : 'Aplicado por Cands'}</span>` : ''}</div>
+        <p class="item-desc">${escapeHtml(t.desc)}</p>
+        <p class="muted note" id="optimizer-tip-${escapeHtml(t.id)}">${escapeHtml(t.tip || '')}</p>
+        ${blocked ? '<p class="note optimizer-warning">Aplicado con una versión antigua, sin copia del valor anterior. No se puede recuperar ese valor desde la app.</p>' : ''}
+      </div>
+      <button class="btn btn-outline btn-sm optimizer-action" data-optimizer="${escapeHtml(t.id)}" data-blocked="${blocked}" aria-describedby="optimizer-tip-${escapeHtml(t.id)}" aria-label="${t.isApplied ? 'Deshacer' : 'Aplicar'} ${escapeHtml(t.title)}">${blocked ? 'Sin copia anterior' : t.isApplied ? 'Deshacer' : 'Aplicar'}</button>`;
+    const button = $('button', row);
+    button.disabled = optimizerButtonDisabled(button);
+    button.addEventListener('click', () => {
+      const run = () => changeNetworkOptimizer(t, button);
+      if (!t.isApplied && t.group === 'situational') showConfirm(`Aplicar: ${t.title}`, `${t.desc} ${t.tip}`, run);
+      else run();
+    });
+    $(t.group === 'recommended' ? '#net-recommended' : '#net-situational', box).appendChild(row);
+    if (focusId === t.id && t.group !== 'recommended') $('details', box).open = true;
+  });
+  if (focusId && currentTab === 'network') $(`[data-optimizer="${focusId}"]`, box)?.focus();
+}
+
+async function changeNetworkOptimizer(tweak, button) {
+  if (netOptimizerBusy || netRun.active !== null) {
+    $('#net-optimizer-status').textContent = 'Espera a que termine la medición antes de cambiar ajustes.';
+    return;
+  }
+  netOptimizerBusy = true;
+  setNetBusy(null);
+  const previousLabel = button.textContent;
+  button.textContent = tweak.isApplied ? 'Restaurando…' : 'Aplicando…';
+  $('#net-optimizer-status').textContent = '';
+  try {
+    const response = await api(tweak.isApplied ? '/api/tweak/revert' : '/api/tweak/apply', 'POST', { tweakId: tweak.id });
+    if (!response.success) {
+      button.textContent = previousLabel;
+      $('#net-optimizer-status').textContent = response.error || 'No se pudo cambiar el ajuste. Abre la app como administrador.';
+      if (response.restoreRequired) await loadNetworkOptimizers(tweak.id);
+      return;
+    }
+    $('#net-optimizer-status').textContent = tweak.isApplied
+      ? `${tweak.title}: se restauró el valor anterior.`
+      : `${tweak.title}: aplicado. Compara ahora tus mediciones.`;
+    await loadNetworkOptimizers(tweak.id);
+    loadStatus();
+  } finally {
+    netOptimizerBusy = false;
+    setNetBusy(null);
+    if (currentTab === 'network') $(`[data-optimizer="${tweak.id}"]`)?.focus();
+  }
+}
+
+$('#btn-refresh-optimizers').addEventListener('click', () => loadNetworkOptimizers());
 
 function setNetBusy(activeSel, stoppable = false) {
   netRun.active = activeSel;
-  NET_BUTTONS.forEach((sel) => { $(sel).disabled = activeSel !== null && !(sel === activeSel && stoppable); });
+  NET_BUTTONS.forEach((sel) => { $(sel).disabled = netOptimizerBusy || (activeSel !== null && !(sel === activeSel && stoppable)); });
+  $$('.optimizer-action').forEach((button) => { button.disabled = optimizerButtonDisabled(button); });
+  $('#btn-refresh-optimizers').disabled = netOptimizerBusy || activeSel !== null;
 }
 
 async function loadNetTargets() {
@@ -698,6 +1044,8 @@ function showPingStats(s) {
   $('#m-jitter').innerHTML = fmt(s.jitter, 'ms');
   $('#m-loss').innerHTML = s.sent ? fmt(s.lossPct, '%') : '—';
   $('#m-range').innerHTML = s.avg == null ? '—' : `${s.min} / ${s.max} / ${s.p95}<small>ms</small>`;
+  $('#equipment-ping').textContent = s.avg == null ? 'Sin respuesta' : `${s.avg} ms · jitter ${s.jitter} ms`;
+  $('#equipment-ping-note').textContent = `Última prueba · ${$('#net-target').selectedOptions[0]?.textContent || 'destino seleccionado'}`;
 }
 
 // Sequential single-packet probes so the chart and metrics update live.
@@ -968,7 +1316,7 @@ async function loadHistory() {
   const applied = allTweaks.filter((t) => t.isApplied);
   const box = $('#history-log-container');
   $('#btn-full-restore').disabled = applied.length === 0;
-  if (!applied.length) { box.innerHTML = '<div class="empty-state">' + icon('history') + '<p><strong>No hay ajustes aplicados</strong></p><p class="muted">Windows está como lo dejó el fabricante.</p></div>'; return; }
+  if (!applied.length) { box.innerHTML = '<div class="empty-state">' + icon('history') + '<p><strong>No hay ajustes del catálogo registrados</strong></p><p class="muted">Cands no tiene cambios del catálogo pendientes de deshacer.</p></div>'; return; }
   box.innerHTML = '';
   applied.forEach((t) => {
     const row = document.createElement('div');
@@ -1082,6 +1430,80 @@ document.addEventListener('keydown', (e) => {
 });
 $('#skip-link').addEventListener('click', () => focusHeading(currentTab));
 
+const windowsTools = createWindowsTools({
+  api, icon, escapeHtml, showToast, showConfirm, navigate, focusHeading, currentTab: () => currentTab
+});
+
+const updateButton = $('#update-check');
+const updateApi = window.cands?.updates;
+if (!window.cands?.desktop || !updateApi) {
+  updateButton.hidden = true;
+} else {
+  let updateState = { state: 'idle', version: null, percent: null };
+  let promptedVersion = null;
+  const busyUpdateStates = new Set(['checking', 'available', 'downloading', 'installing']);
+
+  function renderUpdateStatus(status) {
+    if (!status || typeof status.state !== 'string') return;
+    updateState = status;
+    const version = status.version ? ` ${status.version}` : '';
+    const labels = {
+      idle: 'Buscar actualizaciones',
+      checking: 'Comprobando…',
+      available: `Descargando${version}`,
+      downloading: `Descargando ${status.percent ?? 0} %`,
+      downloaded: `Instalar${version}`,
+      installing: 'Reiniciando…',
+      current: 'Buscar actualizaciones',
+      error: 'Reintentar actualización',
+      disabled: ''
+    };
+    const label = labels[status.state] || 'Buscar actualizaciones';
+    $('span', updateButton).textContent = label;
+    updateButton.setAttribute('aria-label', label);
+    updateButton.title = label;
+    updateButton.disabled = busyUpdateStates.has(status.state);
+    updateButton.hidden = status.state === 'disabled';
+
+    if (status.state === 'available' && status.version) {
+      showToast('Actualización encontrada', `Descargando la versión ${status.version}.`, 'info');
+    }
+    if (status.state === 'downloaded' && status.version && promptedVersion !== status.version) {
+      promptedVersion = status.version;
+      showConfirm(
+        'Actualización lista',
+        `La versión ${status.version} se instalará al cerrar Cands. ¿Quieres reiniciar e instalarla ahora?`,
+        async () => {
+          try {
+            if (!await updateApi.install()) showToast('No se pudo instalar', 'Cands seguirá abierto; vuelve a intentarlo más tarde.', 'error');
+          } catch {
+            showToast('No se pudo instalar', 'Cands seguirá abierto; vuelve a intentarlo más tarde.', 'error');
+          }
+        }
+      );
+    }
+  }
+
+  updateApi.onStatus(renderUpdateStatus);
+  updateApi.getStatus().then(renderUpdateStatus).catch(() => { updateButton.hidden = true; });
+  updateButton.addEventListener('click', async () => {
+    if (updateState.state === 'downloaded') {
+      renderUpdateStatus(updateState);
+      return;
+    }
+    updateButton.disabled = true;
+    try {
+      const result = await updateApi.check();
+      if (result.state === 'current') showToast('Cands está actualizado', 'No hay una versión nueva disponible.', 'success');
+      else if (result.state === 'error') showToast('No se pudo comprobar', 'Revisa tu conexión e inténtalo de nuevo.', 'warning');
+      renderUpdateStatus(result);
+    } catch {
+      updateButton.disabled = false;
+      showToast('No se pudo comprobar', 'Revisa tu conexión e inténtalo de nuevo.', 'warning');
+    }
+  });
+}
+
 /* ---------- boot ---------- */
 setInterval(() => { fetch('/api/heartbeat').catch(() => {}); }, 2500);
 setInterval(() => { if (!document.hidden) loadStatus(); }, 5000);
@@ -1089,6 +1511,7 @@ setInterval(() => { if (!document.hidden) loadStatus(); }, 5000);
 (async function init() {
   await loadProfiles();
   loadSystem();
+  loadTelemetry();
   const fromHash = location.hash.slice(1);
   navigate(TABS[fromHash] ? fromHash : 'dashboard', { focus: false });
 })();

@@ -42,9 +42,10 @@
     "id": "sys_no_net_throttle",
     "sec": "sistema",
     "profile": "basic",
-    "title": "Deshabilitar limitacion de red",
-    "desc": "Cambia el límite de procesamiento de red del perfil multimedia de Windows. No reserva un 10 % fijo de tu conexión.",
-    "tip": "",
+    "title": "Desactivar límite multimedia de red",
+    "desc": "Quita el límite de procesamiento de red del perfil multimedia de Windows. No aumenta la velocidad contratada ni garantiza menos ping.",
+    "tip": "Ajuste situacional: compara los resultados antes y después. Puede priorizar el tráfico de red frente a otras tareas multimedia.",
+    "network": "situational",
     "breaks": [],
     "restart": "",
     "apply": [
@@ -505,6 +506,7 @@
   },
   {
     "id": "perf_gamedvr",
+    "graphics": "windows",
     "sec": "rendimiento",
     "profile": "basic",
     "title": "Desactivar Game DVR",
@@ -576,6 +578,7 @@
   },
   {
     "id": "perf_gamemode",
+    "graphics": "windows",
     "sec": "rendimiento",
     "profile": "basic",
     "title": "Activar Game Mode",
@@ -759,11 +762,12 @@
   },
   {
     "id": "perf_hags",
+    "graphics": "windows",
     "sec": "rendimiento",
     "profile": "medium",
     "title": "Activar HAGS (GPU Scheduling)",
-    "desc": "Windows gestiona VRAM directamente. Requiere reinicio. RTX 20+/RX 6000+.",
-    "tip": "Requiere GPU compatible y reiniciar. Algunas GPU antiguas van peor con HAGS.",
+    "desc": "Activa la programación de GPU acelerada por hardware con GPU y controlador compatibles. Los resultados varían; no garantiza más FPS. Requiere reinicio.",
+    "tip": "Prueba el resultado en tus juegos después de reiniciar; puedes deshacer el cambio si empeora el rendimiento.",
     "breaks": [],
     "restart": "reboot",
     "apply": [
@@ -1462,26 +1466,24 @@
     "sec": "latencia",
     "profile": "basic",
     "title": "TCP autotuning normal",
-    "desc": "Balance entre latencia y throughput.",
-    "tip": "",
+    "desc": "Permite que Windows adapte la ventana de recepción TCP para aprovechar el ancho de banda. Normal es el nivel predeterminado de Windows.",
+    "tip": "Útil si otro optimizador lo desactivó. No acelera el tráfico UDP ni garantiza menos ping; afecta a las nuevas conexiones TCP.",
+    "network": "recommended",
     "breaks": [],
-    "restart": "reboot",
+    "restart": "",
     "apply": [
       {
-        "k": "run",
-        "cmd": "netsh int tcp set global autotuninglevel=normal"
+        "k": "tcp_global",
+        "setting": "autotuninglevel",
+        "value": "normal"
       }
     ],
-    "revert": [
-      {
-        "k": "run",
-        "cmd": "netsh int tcp set global autotuninglevel=normal"
-      }
-    ],
+    "revert": [],
     "check": [
       {
-        "k": "const",
-        "value": false
+        "k": "tcp_global_eq",
+        "setting": "autotuninglevel",
+        "value": "normal"
       }
     ]
   },
@@ -1490,26 +1492,24 @@
     "sec": "latencia",
     "profile": "basic",
     "title": "Activar RSS",
-    "desc": "Reparte paquetes entre nucleos.",
-    "tip": "",
+    "desc": "Permite distribuir la recepción de paquetes entre varios núcleos de CPU cuando el adaptador admite RSS.",
+    "tip": "Puede ayudar bajo carga. No activa capacidades que tu tarjeta no tenga y no reduce la distancia al servidor.",
+    "network": "recommended",
     "breaks": [],
-    "restart": "reboot",
+    "restart": "",
     "apply": [
       {
-        "k": "run",
-        "cmd": "netsh int tcp set global rss=enabled"
+        "k": "tcp_global",
+        "setting": "rss",
+        "value": "enabled"
       }
     ],
-    "revert": [
-      {
-        "k": "run",
-        "cmd": "netsh int tcp set global rss=enabled"
-      }
-    ],
+    "revert": [],
     "check": [
       {
-        "k": "const",
-        "value": false
+        "k": "tcp_global_eq",
+        "setting": "rss",
+        "value": "enabled"
       }
     ]
   },
@@ -5835,11 +5835,12 @@
   },
   {
     "id": "priv_nvidia_telemetry",
+    "graphics": "nvidia",
     "sec": "privacidad",
     "profile": "basic",
-    "title": "Telemetría de NVIDIA",
-    "desc": "El panel de control de NVIDIA deja de enviar datos de uso.",
-    "tip": "Solo tiene efecto con una GPU NVIDIA.",
+    "title": "Desactivar recopilación del panel NVIDIA",
+    "desc": "Desactiva la participación en la recopilación de datos del panel de control de NVIDIA; no desactiva toda la telemetría ni los servicios de NVIDIA.",
+    "tip": "Solo tiene efecto con una GPU NVIDIA y su panel de control.",
     "breaks": [],
     "restart": "",
     "apply": [
@@ -8265,6 +8266,7 @@
     "title": "Wi-Fi en máximo rendimiento",
     "desc": "Quita el ahorro de energía del adaptador Wi-Fi en el plan activo cuando está enchufado.",
     "tip": "Úsalo si mediste picos o desconexiones de Wi-Fi. Puede aumentar consumo y no reduce la distancia al servidor.",
+    "network": "situational",
     "breaks": [
       "Ahorro de energía de Wi-Fi en corriente"
     ],
@@ -9806,5 +9808,339 @@
     "risk": "Avanzado",
     "manual": true,
     "restore_point": false
+  },
+  {
+    "id": "desk_icon_this_pc",
+    "sec": "personalizacion",
+    "profile": "custom",
+    "title": "Mostrar Este equipo en el escritorio",
+    "desc": "Muestra el acceso directo del sistema a las unidades y ubicaciones del equipo. No cambia permisos ni contenido.",
+    "tip": "",
+    "breaks": [],
+    "restart": "session",
+    "manual": true,
+    "apply": [{ "k": "reg_set", "hive": "HKCU", "path": "Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\HideDesktopIcons\\NewStartPanel", "name": "{20D04FE0-3AEA-1069-A2D8-08002B30309D}", "type": "DWORD", "value": 0 }],
+    "revert": [{ "k": "reg_del", "hive": "HKCU", "path": "Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\HideDesktopIcons\\NewStartPanel", "name": "{20D04FE0-3AEA-1069-A2D8-08002B30309D}" }],
+    "check": [{ "k": "reg_eq", "hive": "HKCU", "path": "Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\HideDesktopIcons\\NewStartPanel", "name": "{20D04FE0-3AEA-1069-A2D8-08002B30309D}", "value": 0 }]
+  },
+  {
+    "id": "desk_icon_recycle_bin",
+    "sec": "personalizacion",
+    "profile": "custom",
+    "title": "Mostrar Papelera de reciclaje en el escritorio",
+    "desc": "Muestra el icono de la Papelera. No vacía ni recupera archivos.",
+    "tip": "",
+    "breaks": [],
+    "restart": "session",
+    "manual": true,
+    "apply": [{ "k": "reg_set", "hive": "HKCU", "path": "Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\HideDesktopIcons\\NewStartPanel", "name": "{645FF040-5081-101B-9F08-00AA002F954E}", "type": "DWORD", "value": 0 }],
+    "revert": [{ "k": "reg_del", "hive": "HKCU", "path": "Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\HideDesktopIcons\\NewStartPanel", "name": "{645FF040-5081-101B-9F08-00AA002F954E}" }],
+    "check": [{ "k": "reg_eq", "hive": "HKCU", "path": "Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\HideDesktopIcons\\NewStartPanel", "name": "{645FF040-5081-101B-9F08-00AA002F954E}", "value": 0 }]
+  },
+  {
+    "id": "desk_icon_user_files",
+    "sec": "personalizacion",
+    "profile": "custom",
+    "title": "Mostrar archivos de usuario en el escritorio",
+    "desc": "Muestra el icono de la carpeta del perfil de usuario; no mueve ni modifica archivos.",
+    "tip": "",
+    "breaks": [],
+    "restart": "session",
+    "manual": true,
+    "apply": [{ "k": "reg_set", "hive": "HKCU", "path": "Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\HideDesktopIcons\\NewStartPanel", "name": "{59031a47-3f72-44a7-89c5-5595fe6b30ee}", "type": "DWORD", "value": 0 }],
+    "revert": [{ "k": "reg_del", "hive": "HKCU", "path": "Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\HideDesktopIcons\\NewStartPanel", "name": "{59031a47-3f72-44a7-89c5-5595fe6b30ee}" }],
+    "check": [{ "k": "reg_eq", "hive": "HKCU", "path": "Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\HideDesktopIcons\\NewStartPanel", "name": "{59031a47-3f72-44a7-89c5-5595fe6b30ee}", "value": 0 }]
+  },
+  {
+    "id": "desk_icon_network",
+    "sec": "personalizacion",
+    "profile": "custom",
+    "title": "Mostrar Red en el escritorio",
+    "desc": "Muestra el acceso a ubicaciones de red; no activa ni comparte conexiones.",
+    "tip": "",
+    "breaks": [],
+    "restart": "session",
+    "manual": true,
+    "apply": [{ "k": "reg_set", "hive": "HKCU", "path": "Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\HideDesktopIcons\\NewStartPanel", "name": "{F02C1A0D-BE21-4350-88B0-7367FC96EF3C}", "type": "DWORD", "value": 0 }],
+    "revert": [{ "k": "reg_del", "hive": "HKCU", "path": "Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\HideDesktopIcons\\NewStartPanel", "name": "{F02C1A0D-BE21-4350-88B0-7367FC96EF3C}" }],
+    "check": [{ "k": "reg_eq", "hive": "HKCU", "path": "Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\HideDesktopIcons\\NewStartPanel", "name": "{F02C1A0D-BE21-4350-88B0-7367FC96EF3C}", "value": 0 }]
+  },
+  {
+    "id": "desk_icon_control_panel",
+    "sec": "personalizacion",
+    "profile": "custom",
+    "title": "Mostrar Panel de control en el escritorio",
+    "desc": "Añade el acceso directo clásico al Panel de control.",
+    "tip": "",
+    "breaks": [],
+    "restart": "session",
+    "manual": true,
+    "apply": [{ "k": "reg_set", "hive": "HKCU", "path": "Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\HideDesktopIcons\\NewStartPanel", "name": "{5399E694-6CE5-4D6C-8FCE-1D8870FDCBA0}", "type": "DWORD", "value": 0 }],
+    "revert": [{ "k": "reg_del", "hive": "HKCU", "path": "Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\HideDesktopIcons\\NewStartPanel", "name": "{5399E694-6CE5-4D6C-8FCE-1D8870FDCBA0}" }],
+    "check": [{ "k": "reg_eq", "hive": "HKCU", "path": "Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\HideDesktopIcons\\NewStartPanel", "name": "{5399E694-6CE5-4D6C-8FCE-1D8870FDCBA0}", "value": 0 }]
+  },
+  {
+    "id": "desk_hide_icons",
+    "sec": "personalizacion",
+    "profile": "custom",
+    "title": "Mostrar iconos del escritorio",
+    "desc": "Vuelve a mostrar los iconos del escritorio. Los accesos directos no se eliminan.",
+    "tip": "",
+    "breaks": [],
+    "restart": "session",
+    "manual": true,
+    "apply": [{ "k": "reg_set", "hive": "HKCU", "path": "Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Advanced", "name": "HideIcons", "type": "DWORD", "value": 0 }],
+    "revert": [{ "k": "reg_del", "hive": "HKCU", "path": "Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Advanced", "name": "HideIcons" }],
+    "check": [{ "k": "reg_eq", "hive": "HKCU", "path": "Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Advanced", "name": "HideIcons", "value": 0 }]
+  },
+  {
+    "id": "desk_hide_shortcut_arrows",
+    "sec": "personalizacion",
+    "profile": "high",
+    "title": "Ocultar flechas de accesos directos",
+    "desc": "Quita la superposición de flecha. Windows Explorer puede necesitar reiniciarse para actualizar los iconos.",
+    "tip": "Usa el icono transparente integrado en Windows; no instala archivos ni cambia los accesos directos.",
+    "breaks": [],
+    "restart": "session",
+    "manual": true,
+    "apply": [{ "k": "reg_set", "hive": "HKLM", "path": "SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Shell Icons", "name": "29", "type": "SZ", "value": "shell32.dll,-50" }],
+    "revert": [{ "k": "reg_del", "hive": "HKLM", "path": "SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Shell Icons", "name": "29" }],
+    "check": [{ "k": "reg_eq", "hive": "HKLM", "path": "SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Shell Icons", "name": "29", "value": "shell32.dll,-50" }]
+  },
+  {
+    "id": "taskbar_group_always",
+    "sec": "personalizacion",
+    "profile": "custom",
+    "title": "Agrupación de botones de la barra de tareas",
+    "desc": "Elige cuándo agrupar ventanas de una misma aplicación. Se aplica también a la barra de tareas de monitores secundarios.",
+    "tip": "",
+    "breaks": [],
+    "restart": "session",
+    "manual": true,
+    "choiceGroup": "taskbar-grouping",
+    "choiceTitle": "Agrupación de botones",
+    "choiceValue": "always",
+    "choiceLabel": "Siempre combinar",
+    "apply": [
+      { "k": "reg_set", "hive": "HKCU", "path": "Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Advanced", "name": "TaskbarGlomLevel", "type": "DWORD", "value": 0 },
+      { "k": "reg_set", "hive": "HKCU", "path": "Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Advanced", "name": "MMTaskbarGlomLevel", "type": "DWORD", "value": 0 }
+    ],
+    "revert": [{ "k": "reg_del", "hive": "HKCU", "path": "Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Advanced", "name": "TaskbarGlomLevel" }],
+    "check": [{ "k": "reg_eq", "hive": "HKCU", "path": "Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Advanced", "name": "TaskbarGlomLevel", "value": 0 }]
+  },
+  {
+    "id": "taskbar_group_when_full",
+    "sec": "personalizacion",
+    "profile": "custom",
+    "title": "Agrupación de botones de la barra de tareas",
+    "desc": "Elige cuándo agrupar ventanas de una misma aplicación. Se aplica también a la barra de tareas de monitores secundarios.",
+    "tip": "",
+    "breaks": [],
+    "restart": "session",
+    "manual": true,
+    "choiceGroup": "taskbar-grouping",
+    "choiceTitle": "Agrupación de botones",
+    "choiceValue": "when-full",
+    "choiceLabel": "Combinar cuando esté llena",
+    "apply": [
+      { "k": "reg_set", "hive": "HKCU", "path": "Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Advanced", "name": "TaskbarGlomLevel", "type": "DWORD", "value": 1 },
+      { "k": "reg_set", "hive": "HKCU", "path": "Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Advanced", "name": "MMTaskbarGlomLevel", "type": "DWORD", "value": 1 }
+    ],
+    "revert": [{ "k": "reg_del", "hive": "HKCU", "path": "Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Advanced", "name": "TaskbarGlomLevel" }],
+    "check": [{ "k": "reg_eq", "hive": "HKCU", "path": "Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Advanced", "name": "TaskbarGlomLevel", "value": 1 }]
+  },
+  {
+    "id": "taskbar_group_never",
+    "sec": "personalizacion",
+    "profile": "custom",
+    "title": "Agrupación de botones de la barra de tareas",
+    "desc": "Elige cuándo agrupar ventanas de una misma aplicación. Se aplica también a la barra de tareas de monitores secundarios.",
+    "tip": "",
+    "breaks": [],
+    "restart": "session",
+    "manual": true,
+    "choiceGroup": "taskbar-grouping",
+    "choiceTitle": "Agrupación de botones",
+    "choiceValue": "never",
+    "choiceLabel": "Nunca combinar",
+    "apply": [
+      { "k": "reg_set", "hive": "HKCU", "path": "Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Advanced", "name": "TaskbarGlomLevel", "type": "DWORD", "value": 2 },
+      { "k": "reg_set", "hive": "HKCU", "path": "Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Advanced", "name": "MMTaskbarGlomLevel", "type": "DWORD", "value": 2 }
+    ],
+    "revert": [{ "k": "reg_del", "hive": "HKCU", "path": "Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Advanced", "name": "TaskbarGlomLevel" }],
+    "check": [{ "k": "reg_eq", "hive": "HKCU", "path": "Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Advanced", "name": "TaskbarGlomLevel", "value": 2 }]
+  },
+  {
+    "id": "taskbar_last_active_click",
+    "sec": "personalizacion",
+    "profile": "custom",
+    "title": "Cambiar a la última ventana con un clic",
+    "desc": "Al hacer clic en el botón de una aplicación con varias ventanas, activa la última ventana usada.",
+    "tip": "",
+    "breaks": [],
+    "restart": "session",
+    "manual": true,
+    "apply": [{ "k": "reg_set", "hive": "HKCU", "path": "Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Advanced", "name": "LastActiveClick", "type": "DWORD", "value": 1 }],
+    "revert": [{ "k": "reg_del", "hive": "HKCU", "path": "Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Advanced", "name": "LastActiveClick" }],
+    "check": [{ "k": "reg_eq", "hive": "HKCU", "path": "Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Advanced", "name": "LastActiveClick", "value": 1 }]
+  },
+  {
+    "id": "explorer_snap_flyout",
+    "sec": "personalizacion",
+    "profile": "custom",
+    "title": "Mostrar el menú de Snap al mover ventanas",
+    "desc": "Activa o desactiva el menú de diseños de ventanas que aparece al arrastrarlas hacia la parte superior.",
+    "tip": "No es el mismo ajuste que las sugerencias de acoplamiento de ventanas.",
+    "breaks": [],
+    "restart": "session",
+    "manual": true,
+    "apply": [{ "k": "reg_set", "hive": "HKCU", "path": "Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Advanced", "name": "EnableSnapAssistFlyout", "type": "DWORD", "value": 1 }],
+    "revert": [{ "k": "reg_del", "hive": "HKCU", "path": "Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Advanced", "name": "EnableSnapAssistFlyout" }],
+    "check": [{ "k": "reg_eq", "hive": "HKCU", "path": "Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Advanced", "name": "EnableSnapAssistFlyout", "value": 1 }]
+  },
+  {
+    "id": "explorer_item_checkboxes",
+    "sec": "personalizacion",
+    "profile": "custom",
+    "title": "Mostrar casillas de selección en el Explorador",
+    "desc": "Muestra casillas junto a archivos y carpetas para facilitar la selección de varios elementos.",
+    "tip": "",
+    "breaks": [],
+    "restart": "session",
+    "manual": true,
+    "apply": [{ "k": "reg_set", "hive": "HKCU", "path": "Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Advanced", "name": "AutoCheckSelect", "type": "DWORD", "value": 1 }],
+    "revert": [{ "k": "reg_del", "hive": "HKCU", "path": "Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Advanced", "name": "AutoCheckSelect" }],
+    "check": [{ "k": "reg_eq", "hive": "HKCU", "path": "Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Advanced", "name": "AutoCheckSelect", "value": 1 }]
+  },
+  {
+    "id": "explorer_no_shake",
+    "sec": "personalizacion",
+    "profile": "custom",
+    "title": "Desactivar minimizar ventanas al agitar",
+    "desc": "Impide que Windows minimice otras ventanas cuando se agita una ventana por su barra de título.",
+    "tip": "",
+    "breaks": [],
+    "restart": "session",
+    "manual": true,
+    "apply": [{ "k": "reg_set", "hive": "HKCU", "path": "Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Advanced", "name": "DisallowShaking", "type": "DWORD", "value": 1 }],
+    "revert": [{ "k": "reg_del", "hive": "HKCU", "path": "Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Advanced", "name": "DisallowShaking" }],
+    "check": [{ "k": "reg_eq", "hive": "HKCU", "path": "Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Advanced", "name": "DisallowShaking", "value": 1 }]
+  },
+  {
+    "id": "gpu_dlss_indicator_off",
+    "sec": "personalizacion",
+    "profile": "custom",
+    "title": "Indicador de NVIDIA DLSS",
+    "desc": "Controla la superposición de depuración del controlador NVIDIA. No activa ni desactiva DLSS en los juegos.",
+    "tip": "",
+    "breaks": [],
+    "restart": "",
+    "manual": true,
+    "choiceGroup": "dlss-indicator",
+    "choiceTitle": "Indicador de NVIDIA DLSS",
+    "choiceValue": "off",
+    "choiceLabel": "Desactivado",
+    "apply": [{ "k": "reg_set", "hive": "HKLM", "path": "SOFTWARE\\NVIDIA Corporation\\Global\\NGXCore", "name": "ShowDlssIndicator", "type": "DWORD", "value": 0 }],
+    "revert": [{ "k": "reg_del", "hive": "HKLM", "path": "SOFTWARE\\NVIDIA Corporation\\Global\\NGXCore", "name": "ShowDlssIndicator" }],
+    "check": [{ "k": "reg_eq", "hive": "HKLM", "path": "SOFTWARE\\NVIDIA Corporation\\Global\\NGXCore", "name": "ShowDlssIndicator", "value": 0 }]
+  },
+  {
+    "id": "gpu_dlss_indicator_debug",
+    "sec": "personalizacion",
+    "profile": "custom",
+    "title": "Indicador de NVIDIA DLSS",
+    "desc": "Controla la superposición de depuración del controlador NVIDIA. No activa ni desactiva DLSS en los juegos.",
+    "tip": "",
+    "breaks": [],
+    "restart": "",
+    "manual": true,
+    "choiceGroup": "dlss-indicator",
+    "choiceTitle": "Indicador de NVIDIA DLSS",
+    "choiceValue": "debug",
+    "choiceLabel": "Solo depuración",
+    "apply": [{ "k": "reg_set", "hive": "HKLM", "path": "SOFTWARE\\NVIDIA Corporation\\Global\\NGXCore", "name": "ShowDlssIndicator", "type": "DWORD", "value": 1 }],
+    "revert": [{ "k": "reg_del", "hive": "HKLM", "path": "SOFTWARE\\NVIDIA Corporation\\Global\\NGXCore", "name": "ShowDlssIndicator" }],
+    "check": [{ "k": "reg_eq", "hive": "HKLM", "path": "SOFTWARE\\NVIDIA Corporation\\Global\\NGXCore", "name": "ShowDlssIndicator", "value": 1 }]
+  },
+  {
+    "id": "gpu_dlss_indicator_all",
+    "sec": "personalizacion",
+    "profile": "custom",
+    "title": "Indicador de NVIDIA DLSS",
+    "desc": "Controla la superposición de depuración del controlador NVIDIA. No activa ni desactiva DLSS en los juegos.",
+    "tip": "",
+    "breaks": [],
+    "restart": "",
+    "manual": true,
+    "choiceGroup": "dlss-indicator",
+    "choiceTitle": "Indicador de NVIDIA DLSS",
+    "choiceValue": "all",
+    "choiceLabel": "Todas las versiones",
+    "apply": [{ "k": "reg_set", "hive": "HKLM", "path": "SOFTWARE\\NVIDIA Corporation\\Global\\NGXCore", "name": "ShowDlssIndicator", "type": "DWORD", "value": 1024 }],
+    "revert": [{ "k": "reg_del", "hive": "HKLM", "path": "SOFTWARE\\NVIDIA Corporation\\Global\\NGXCore", "name": "ShowDlssIndicator" }],
+    "check": [{ "k": "reg_eq", "hive": "HKLM", "path": "SOFTWARE\\NVIDIA Corporation\\Global\\NGXCore", "name": "ShowDlssIndicator", "value": 1024 }]
+  },
+  {
+    "id": "sys_smart_name_resolution",
+    "sec": "sistema",
+    "profile": "high",
+    "title": "Desactivar resolución inteligente de nombres de Windows",
+    "desc": "Impide que Windows pruebe nombres de una sola etiqueta usando varias interfaces de red. Puede afectar la resolución de nombres en redes locales o de empresa.",
+    "tip": "Déjalo desactivado salvo que tengas una necesidad concreta de evitar consultas DNS en redes múltiples.",
+    "breaks": ["Puede afectar recursos compartidos y nombres internos de redes administradas"],
+    "restart": "",
+    "manual": true,
+    "risk": "Avanzado",
+    "apply": [{ "k": "reg_set", "hive": "HKLM", "path": "SOFTWARE\\Policies\\Microsoft\\Windows NT\\DNSClient", "name": "DisableSmartNameResolution", "type": "DWORD", "value": 1 }],
+    "revert": [{ "k": "reg_del", "hive": "HKLM", "path": "SOFTWARE\\Policies\\Microsoft\\Windows NT\\DNSClient", "name": "DisableSmartNameResolution" }],
+    "check": [{ "k": "reg_eq", "hive": "HKLM", "path": "SOFTWARE\\Policies\\Microsoft\\Windows NT\\DNSClient", "name": "DisableSmartNameResolution", "value": 1 }]
+  },
+  {
+    "id": "sys_developer_mode",
+    "sec": "seguridad",
+    "profile": "high",
+    "title": "Permitir modo de desarrollador",
+    "desc": "Permite instalar, probar y depurar aplicaciones en desarrollo. Reduce algunas protecciones predeterminadas de Windows.",
+    "tip": "Actívalo solo para desarrollo y vuelve a desactivarlo cuando termines.",
+    "breaks": ["Reduce restricciones para instalar y depurar aplicaciones"],
+    "restart": "",
+    "manual": true,
+    "risk": "Seguridad",
+    "requiresConfirmation": true,
+    "confirmText": "El modo de desarrollador reduce algunas protecciones de instalación de Windows. Actívalo únicamente si necesitas probar aplicaciones en desarrollo.",
+    "apply": [{ "k": "reg_set", "hive": "HKLM", "path": "SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\AppModelUnlock", "name": "AllowDevelopmentWithoutDevLicense", "type": "DWORD", "value": 1 }],
+    "revert": [{ "k": "reg_del", "hive": "HKLM", "path": "SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\AppModelUnlock", "name": "AllowDevelopmentWithoutDevLicense" }],
+    "check": [{ "k": "reg_eq", "hive": "HKLM", "path": "SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\AppModelUnlock", "name": "AllowDevelopmentWithoutDevLicense", "value": 1 }]
+  },
+  {
+    "id": "sys_allow_trusted_apps",
+    "sec": "seguridad",
+    "profile": "high",
+    "title": "Permitir aplicaciones de confianza fuera de Microsoft Store",
+    "desc": "Permite instalar aplicaciones firmadas de fuentes distintas a Microsoft Store. No verifica que el editor sea fiable.",
+    "tip": "Deja esta opción desactivada salvo que necesites instalar un paquete firmado fuera de la Store.",
+    "breaks": ["Reduce la restricción de origen de las aplicaciones instalables"],
+    "restart": "",
+    "manual": true,
+    "risk": "Seguridad",
+    "requiresConfirmation": true,
+    "confirmText": "Esto permite instalar paquetes firmados desde fuentes distintas a Microsoft Store. Confirma solo si confías en el editor y en el origen del paquete.",
+    "apply": [{ "k": "reg_set", "hive": "HKLM", "path": "SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\AppModelUnlock", "name": "AllowAllTrustedApps", "type": "DWORD", "value": 1 }],
+    "revert": [{ "k": "reg_del", "hive": "HKLM", "path": "SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\AppModelUnlock", "name": "AllowAllTrustedApps" }],
+    "check": [{ "k": "reg_eq", "hive": "HKLM", "path": "SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\AppModelUnlock", "name": "AllowAllTrustedApps", "value": 1 }]
+  },
+  {
+    "id": "sys_battery_percentage",
+    "sec": "personalizacion",
+    "profile": "custom",
+    "title": "Mostrar porcentaje de batería",
+    "desc": "Muestra el porcentaje en el icono de batería cuando el dispositivo y la versión de Windows lo admiten.",
+    "tip": "Disponible en versiones compatibles de Windows 11 y equipos con batería.",
+    "breaks": [],
+    "restart": "",
+    "manual": true,
+    "apply": [{ "k": "reg_set", "hive": "HKCU", "path": "Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Advanced", "name": "IsBatteryPercentageEnabled", "type": "DWORD", "value": 1 }],
+    "revert": [{ "k": "reg_del", "hive": "HKCU", "path": "Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Advanced", "name": "IsBatteryPercentageEnabled" }],
+    "check": [{ "k": "reg_eq", "hive": "HKCU", "path": "Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Advanced", "name": "IsBatteryPercentageEnabled", "value": 1 }]
   }
 ]

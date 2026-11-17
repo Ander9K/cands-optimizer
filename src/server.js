@@ -14,6 +14,16 @@ import { DiagnosticsScanner } from './engine/diagnostics.js';
 import { LabEngine } from './engine/lab.js';
 import { AimTools } from './engine/aim-tools.js';
 import { isElevated } from './engine/system.js';
+import { SystemTelemetry } from './engine/telemetry.js';
+import { graphicsOverview, openNvidiaPanel } from './engine/graphics.js';
+import { WindowsToolJournal } from './engine/windows-tool-journal.js';
+import { StartupManager } from './engine/windows-startup.js';
+import { ScheduledTaskManager } from './engine/windows-tasks.js';
+import { AppxManager } from './engine/windows-apps.js';
+import { WindowsMaintenance } from './engine/windows-maintenance.js';
+import { WindowsServices } from './engine/windows-services.js';
+import { WindowsPowerPlans } from './engine/windows-power-plans.js';
+import { launchWindowsUtility, openWindowsVolume } from './engine/windows-utilities.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -28,10 +38,44 @@ export async function createServer(options = {}) {
   const cleaner = options.cleaner || new SystemCleaner();
   const network = options.network || new NetworkEngine();
   const diagnostics = options.diagnostics || new DiagnosticsScanner();
+  const telemetry = options.telemetry || new SystemTelemetry();
+  const openGraphicsPanel = options.openGraphicsPanel || openNvidiaPanel;
+  const toolJournal = options.toolJournal || new WindowsToolJournal();
+  const taskManager = options.taskManager || new ScheduledTaskManager({ journal: toolJournal });
+  const startupManager = options.startupManager || new StartupManager({ journal: toolJournal, tasks: taskManager });
+  const appxManager = options.appxManager || new AppxManager({ journal: toolJournal });
+  const maintenance = options.maintenance || new WindowsMaintenance();
+  const serviceManager = options.serviceManager || new WindowsServices({ journal: toolJournal });
+  const powerPlans = options.powerPlans || new WindowsPowerPlans({ journal: toolJournal });
+  const launchUtility = options.launchUtility || launchWindowsUtility;
+  const openVolume = options.openVolume || openWindowsVolume;
+  let windowsMutation = false;
+
+  const badRequest = (message) => {
+    const error = new Error(message);
+    error.statusCode = 400;
+    throw error;
+  };
+  const changeWindows = async (action) => {
+    if (windowsMutation) {
+      const error = new Error('Otra herramienta de Windows está trabajando. Espera a que termine.');
+      error.statusCode = 409;
+      throw error;
+    }
+    windowsMutation = true;
+    try { return await action(); }
+    finally { windowsMutation = false; }
+  };
   const lab = new LabEngine();
   const aim = new AimTools();
   let elevatedProbe;
   const getElevated = () => (elevatedProbe ||= (options.isElevated || isElevated)());
+  const requireElevation = async () => {
+    if (await getElevated()) return;
+    const error = new Error('Abre Cands como administrador para cambiar la configuración de inicio de servicios.');
+    error.statusCode = 403;
+    throw error;
+  };
   let lastHeartbeat = Date.now();
   let watchdog = null;
   if (options.enableWatchdog) {
@@ -121,8 +165,8 @@ export async function createServer(options = {}) {
         return;
       }
 
-      if (pathname === '/app.js') {
-        const js = fs.readFileSync(path.join(uiDir, 'app.js'), 'utf8');
+      if (pathname === '/app.js' || pathname === '/windows-tools.js') {
+        const js = fs.readFileSync(path.join(uiDir, pathname === '/app.js' ? 'app.js' : 'windows-tools.js'), 'utf8');
         res.writeHead(200, { 'Content-Type': 'application/javascript; charset=utf-8' });
         res.end(js);
         return;
@@ -132,6 +176,15 @@ export async function createServer(options = {}) {
         const css = fs.readFileSync(path.join(uiDir, 'style.css'), 'utf8');
         res.writeHead(200, { 'Content-Type': 'text/css; charset=utf-8' });
         res.end(css);
+        return;
+      }
+
+      // Explicit asset names only: never turn request paths into filesystem paths.
+      if (pathname === '/brand/logo.png' || pathname === '/brand/icon.png') {
+        const file = pathname === '/brand/logo.png' ? 'logo.png' : 'icon.png';
+        const image = fs.readFileSync(path.join(__dirname, '..', 'build', file));
+        res.writeHead(200, { 'Content-Type': 'image/png' });
+        res.end(image);
         return;
       }
 
@@ -151,6 +204,130 @@ export async function createServer(options = {}) {
       if (pathname === '/api/system' && method === 'GET') {
         sendJson(200, { isAdmin: await getElevated() });
         return;
+      }
+
+      if (pathname === '/api/telemetry' && method === 'GET') {
+        sendJson(200, await telemetry.read());
+        return;
+      }
+
+      if (pathname === '/api/graphics' && method === 'GET') {
+        sendJson(200, graphicsOverview(getCatalog(), stateManager, await diagnostics.scanHardware()));
+        return;
+      }
+
+      if (pathname === '/api/graphics/panel' && method === 'POST') {
+        const graphics = graphicsOverview(getCatalog(), stateManager, await diagnostics.scanHardware());
+        if (!graphics.canOpenPanel) {
+          sendJson(400, { success: false, error: 'No se ha detectado una GPU NVIDIA. Abre el panel de tu fabricante desde Windows.' });
+          return;
+        }
+        await openGraphicsPanel();
+        sendJson(200, { success: true });
+        return;
+      }
+
+      if (method === 'GET' && pathname === '/api/windows/startup') {
+        sendJson(200, await startupManager.list()); return;
+      }
+      if (method === 'GET' && pathname === '/api/windows/tasks') {
+        sendJson(200, await taskManager.list()); return;
+      }
+      if (method === 'GET' && pathname === '/api/windows/task') {
+        sendJson(200, await taskManager.details(parsedUrl.searchParams.get('id'))); return;
+      }
+      if (method === 'GET' && pathname === '/api/windows/task/export') {
+        sendJson(200, await taskManager.exportTask(parsedUrl.searchParams.get('id'))); return;
+      }
+      if (method === 'GET' && pathname === '/api/windows/apps') {
+        sendJson(200, await appxManager.list()); return;
+      }
+      if (method === 'GET' && pathname === '/api/windows/info') {
+        sendJson(200, await maintenance.info()); return;
+      }
+      if (method === 'GET' && pathname === '/api/windows/restore-points') {
+        sendJson(200, await maintenance.restorePoints()); return;
+      }
+      if (method === 'GET' && pathname === '/api/windows/recycle-bin') {
+        sendJson(200, await maintenance.recycleBin()); return;
+      }
+      if (method === 'GET' && pathname === '/api/windows/services') {
+        sendJson(200, await serviceManager.list()); return;
+      }
+      if (method === 'GET' && pathname === '/api/windows/power-plans') {
+        sendJson(200, await powerPlans.list()); return;
+      }
+      if (method === 'GET' && pathname === '/api/windows/changes') {
+        sendJson(200, { changes: toolJournal.list().map(({ kind, id, label, status, updatedAt }) => ({ kind, id, label, status, updatedAt })) }); return;
+      }
+      if (method === 'POST' && pathname === '/api/windows/action') {
+        const body = await readJson();
+        if (!body || typeof body !== 'object' || Array.isArray(body)) badRequest('Solicitud no válida.');
+        const { tool, action, id } = body;
+        const requireId = () => { if (typeof id !== 'string' || !id || id.length > 8192) badRequest('Identificador no válido.'); };
+        const confirm = () => { if (body.confirmed !== true) badRequest('Esta operación requiere confirmación explícita.'); };
+        let result;
+        if (tool === 'startup' || tool === 'tasks') {
+          requireId();
+          const manager = tool === 'startup' ? startupManager : taskManager;
+          if (action === 'set') {
+            if (typeof body.enabled !== 'boolean') badRequest('El estado debe ser verdadero o falso.');
+            confirm(); result = await changeWindows(() => manager.setEnabled(id, body.enabled));
+          } else if (action === 'restore') {
+            confirm(); result = await changeWindows(() => manager.restore(id));
+          } else if (tool === 'startup' && action === 'reveal') result = await manager.reveal(id);
+          else if (tool === 'tasks' && ['run', 'stop', 'delete'].includes(action)) {
+            confirm();
+            result = await changeWindows(() => action === 'run' ? taskManager.runTask(id) : action === 'stop' ? taskManager.stopTask(id) : taskManager.deleteTask(id));
+          } else badRequest('Acción no permitida.');
+        } else if (tool === 'apps') {
+          requireId();
+          if (action === 'remove') {
+            confirm();
+            if (body.removeProvisioned !== undefined && typeof body.removeProvisioned !== 'boolean') badRequest('El alcance de desinstalación no es válido.');
+            result = await changeWindows(() => appxManager.remove(id, { removeProvisioned: body.removeProvisioned === true }));
+          } else if (action === 'store') result = await appxManager.openStore(id);
+          else if (action === 'reconcile') result = await changeWindows(() => appxManager.reconcile(id));
+          else badRequest('Acción no permitida.');
+        } else if (tool === 'services') {
+          requireId();
+          if (action === 'setStartupType') {
+            if (!['automatic', 'delayed', 'manual', 'disabled'].includes(body.startupType)) badRequest('Tipo de inicio no válido.');
+            await requireElevation();
+            confirm();
+            result = await changeWindows(() => serviceManager.setStartupType(id, body.startupType));
+          } else if (action === 'restore') {
+            confirm();
+            await requireElevation();
+            result = await changeWindows(() => serviceManager.restore(id));
+          } else badRequest('Acción de servicio no permitida.');
+        } else if (tool === 'powerPlans') {
+          if (action === 'activate') {
+            requireId();
+            confirm();
+            result = await changeWindows(() => powerPlans.activate(id));
+          } else if (action === 'restore') {
+            confirm();
+            result = await changeWindows(() => powerPlans.restore());
+          } else badRequest('Acción de plan de energía no permitida.');
+        } else if (tool === 'maintenance') {
+          confirm();
+          if (action === 'createRestorePoint') {
+            const description = typeof body.description === 'string' ? body.description.trim() : '';
+            if (!description || description.length > 64 || /[\0\r\n]/.test(description)) badRequest('Usa una descripción de entre 1 y 64 caracteres.');
+            result = await changeWindows(() => maintenance.createRestorePoint(description));
+          } else if (action === 'emptyRecycleBin') result = await changeWindows(() => maintenance.emptyRecycleBin());
+          else badRequest('Acción no permitida.');
+        } else if (tool === 'utility') {
+          if (typeof id !== 'string') badRequest('Utilidad no válida.');
+          result = await launchUtility(id);
+        } else if (tool === 'volume') {
+          requireId();
+          const volume = (await maintenance.info()).volumes?.find((v) => v.id === id);
+          if (!volume) badRequest('La unidad ya no está disponible.');
+          result = await openVolume(volume.root);
+        } else badRequest('Herramienta no permitida.');
+        sendJson(200, result); return;
       }
 
       if (pathname === '/api/catalog' && method === 'GET') {
@@ -300,6 +477,21 @@ export async function createServer(options = {}) {
         return;
       }
 
+      if (pathname === '/api/network/optimizers' && method === 'GET') {
+        const optimizers = getCatalog().filter((t) => t.network).map((t) => {
+          const original = stateManager.getOriginal(t.id);
+          return {
+            id: t.id, title: t.title, desc: t.desc, tip: t.tip, restart: t.restart,
+            group: t.network,
+            isApplied: stateManager.isTweakApplied(t.id),
+            canRestore: Array.isArray(original) && original.length > 0,
+            restoreRequired: stateManager.getAppliedTweaks()[t.id]?.status === 'pending'
+          };
+        });
+        sendJson(200, { optimizers });
+        return;
+      }
+
       if (pathname === '/api/network/ping' && method === 'POST') {
         const body = await readJson();
         if (!network.getProviders().some((p) => p.id === body.providerId)) {
@@ -401,7 +593,7 @@ export async function createServer(options = {}) {
       // 404
       sendJson(404, { error: 'Not Found' });
     } catch (err) {
-      sendJson(500, { error: err.message });
+      sendJson(err.statusCode || 500, { error: err.message });
     }
   });
 
