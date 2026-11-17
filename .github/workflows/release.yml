@@ -7,10 +7,12 @@ on:
 
 permissions:
   contents: read
+  id-token: write
 
 jobs:
   release:
     runs-on: windows-latest
+    environment: release
     steps:
       - name: Check out private source
         uses: actions/checkout@v4
@@ -23,11 +25,14 @@ jobs:
           node-version: 22
           cache: npm
 
-      - name: Validate tag and prepare signing certificate
+      - name: Validate release tag and Azure signing configuration
         shell: pwsh
         env:
           RELEASE_TAG: ${{ github.ref_name }}
-          WINDOWS_SIGNING_PFX_BASE64: ${{ secrets.WINDOWS_SIGNING_PFX_BASE64 }}
+          AZURE_TRUSTED_SIGNING_ENDPOINT: ${{ vars.AZURE_TRUSTED_SIGNING_ENDPOINT }}
+          AZURE_TRUSTED_SIGNING_ACCOUNT_NAME: ${{ vars.AZURE_TRUSTED_SIGNING_ACCOUNT_NAME }}
+          AZURE_TRUSTED_SIGNING_PROFILE_NAME: ${{ vars.AZURE_TRUSTED_SIGNING_PROFILE_NAME }}
+          WINDOWS_PUBLISHER_NAME: ${{ vars.WINDOWS_PUBLISHER_NAME }}
         run: |
           $tagCommit = & git rev-parse "$($env:RELEASE_TAG)^{commit}"
           if ($LASTEXITCODE -ne 0) { throw 'Release tag does not resolve to a commit.' }
@@ -35,11 +40,23 @@ jobs:
           if ($LASTEXITCODE -ne 0) { throw 'Release tags must target a commit reachable from master.' }
           $version = node -p "require('./package.json').version"
           if ($env:RELEASE_TAG -cne "v$version") { throw "Tag $env:RELEASE_TAG does not match package version $version." }
-          if (-not $env:WINDOWS_SIGNING_PFX_BASE64) { throw 'Configure the WINDOWS_SIGNING_PFX_BASE64 Actions secret before releasing.' }
-          $certificatePath = Join-Path $env:RUNNER_TEMP 'cands-signing.pfx'
-          $certificateBytes = [Convert]::FromBase64String($env:WINDOWS_SIGNING_PFX_BASE64)
-          [IO.File]::WriteAllBytes($certificatePath, $certificateBytes)
-          Add-Content -Path $env:GITHUB_ENV -Value "CSC_LINK=$certificatePath"
+          $required = @(
+            'AZURE_TRUSTED_SIGNING_ENDPOINT',
+            'AZURE_TRUSTED_SIGNING_ACCOUNT_NAME',
+            'AZURE_TRUSTED_SIGNING_PROFILE_NAME',
+            'WINDOWS_PUBLISHER_NAME'
+          )
+          foreach ($name in $required) {
+            if (-not [Environment]::GetEnvironmentVariable($name)) {
+              throw "Configure GitHub Actions variable $name before releasing."
+            }
+          }
+      - name: Sign in to Azure using GitHub OIDC
+        uses: azure/login@v3
+        with:
+          client-id: ${{ secrets.AZURE_CLIENT_ID }}
+          tenant-id: ${{ secrets.AZURE_TENANT_ID }}
+          subscription-id: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
 
       - name: Install dependencies
         run: npm ci
@@ -47,10 +64,14 @@ jobs:
       - name: Run tests
         run: npm test
 
-      - name: Build and sign NSIS installer
+      - name: Build signed NSIS installer
         env:
-          CSC_KEY_PASSWORD: ${{ secrets.WINDOWS_SIGNING_PFX_PASSWORD }}
+          AZURE_TRUSTED_SIGNING_ENDPOINT: ${{ vars.AZURE_TRUSTED_SIGNING_ENDPOINT }}
+          AZURE_TRUSTED_SIGNING_ACCOUNT_NAME: ${{ vars.AZURE_TRUSTED_SIGNING_ACCOUNT_NAME }}
+          AZURE_TRUSTED_SIGNING_PROFILE_NAME: ${{ vars.AZURE_TRUSTED_SIGNING_PROFILE_NAME }}
+          WINDOWS_PUBLISHER_NAME: ${{ vars.WINDOWS_PUBLISHER_NAME }}
         run: npm run package
+
 
       - name: Publish signed update release
         shell: pwsh
