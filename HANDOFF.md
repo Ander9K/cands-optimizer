@@ -1,6 +1,6 @@
 # Cands Optimizer — Project Handoff
 
-**Updated:** 2026-11-21
+**Updated:** 2026-11-22
 **Purpose:** concise status and continuation notes for another developer or AI. This is a handoff, not a full chat transcript. No credentials are included.
 
 ## Repositories and current state
@@ -15,7 +15,7 @@
 
 - Rebuilt the desktop app in Electron with a redesigned UI, using the supplied Cands Optimizer branding.
 - Added Windows optimization and maintenance features, including network-related settings, graphics, services, startup/tasks, apps, and cleanup tools. The UI and Windows tools live mainly in `src/ui/` and `src/engine/`.
-- Added the Ed25519 updater verifier, pinned to the app's embedded public key. It authenticates version, tag, installer name, SHA-256, and size before installation, then rechecks the cached installer immediately before launch.
+- Added the Ed25519 updater verifier, pinned to the app's embedded public key. It validates the NSIS temporary filename and contents, then verifies the final `update-downloaded.downloadedFile` on both fresh and cached downloads before exposing install; the final file is re-hashed immediately before launch.
 - The Windows installer remains unsigned by Authenticode. GitHub prerelease metadata is signed with Ed25519; SmartScreen may still warn.
 - Bumped the bootstrap release to `1.0.2`. The release workflow builds unsigned NSIS and publishes only prereleases so old stable-channel clients cannot silently install the bootstrap.
 
@@ -59,9 +59,9 @@ The update binary is unsigned by Authenticode. A canonical release manifest bind
 
 ## Verification record
 
-- Full test suite: **220 passed, 0 failed** after the Ed25519 update changes.
+- Full test suite after lifecycle hardening: **222 passed, 0 failed**, including real `electron-updater` NSIS fresh-rename and cached-restart lifecycle tests.
 - Release workflow YAML parsed successfully; the installed GitHub CLI supports its draft/prerelease flags.
-- Windows NSIS 1.0.2 smoke build succeeded unsigned. Its packaged `app-update.yml` contains `releaseType: prerelease` and the verifier sentinel; `latest.yml` and blockmap were generated. The final installer passed manifest-signature and SHA-256 verification using the production key.
+- Windows NSIS 1.0.2 smoke build after lifecycle hardening succeeded unsigned. Generated `app-update.yml` contains `releaseType: prerelease` and the verifier sentinel; `latest.yml` and blockmap were generated. This is a packaging smoke artifact only; no signed release has been published.
 - GitHub Actions secret `UPDATE_SIGNING_PRIVATE_KEY_BASE64` is configured. The fine-grained `CANDS_UPDATE_RELEASE_TOKEN` is not configured, so publishing is not ready.
 - The existing unsigned 1.0.1 prerelease remains installer-only; no signed update release has been published.
 

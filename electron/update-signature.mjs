@@ -88,7 +88,7 @@ async function hashFile(filePath) {
   return { hash: hash.digest('hex'), size };
 }
 
-export async function verifyUpdateArtifact({ expectedVersion, installerPath, manifestBytes, signatureBytes, publicKey }) {
+export async function verifyUpdateArtifact({ expectedVersion, installerPath, manifestBytes, signatureBytes, publicKey, allowTemporaryFilename = false }) {
   if (!isVersion(expectedVersion)) throw new Error('Invalid expected update version');
   const manifestBuffer = Buffer.from(manifestBytes);
   const signatureBuffer = Buffer.from(signatureBytes);
@@ -112,7 +112,9 @@ export async function verifyUpdateArtifact({ expectedVersion, installerPath, man
   if (!Buffer.from(JSON.stringify(manifest)).equals(manifestBuffer)) throw new Error('Update manifest is not canonical');
   const expectedAsset = `Cands-Optimizer-Setup-${expectedVersion}.exe`;
   if (manifest.version !== expectedVersion || manifest.tag !== `v${expectedVersion}`) throw new Error('Update manifest version or tag does not match');
-  if (manifest.asset !== expectedAsset || path.basename(installerPath) !== expectedAsset) throw new Error('Update manifest asset does not match');
+  const installerName = path.basename(installerPath);
+  const isExpectedFilename = installerName === expectedAsset || (allowTemporaryFilename && installerName === `temp-${expectedAsset}`);
+  if (manifest.asset !== expectedAsset || !isExpectedFilename) throw new Error('Update manifest asset does not match');
   if (!/^[a-f0-9]{64}$/.test(manifest.sha256)) throw new Error('Update manifest hash is invalid');
   if (!Number.isSafeInteger(manifest.size) || manifest.size < 1 || manifest.size > MAX_INSTALLER_BYTES) throw new Error('Update manifest size is invalid');
 
@@ -123,29 +125,54 @@ export async function verifyUpdateArtifact({ expectedVersion, installerPath, man
 export function createEd25519UpdateVerifier({ publicKey, fetchReleaseMetadata: loadMetadata = fetchReleaseMetadata }) {
   if (typeof loadMetadata !== 'function') throw new TypeError('Release metadata loader is required');
   let expectedVersion = null;
+  let signedMetadata = null;
   let verifiedDownload = null;
+
+  const copyMetadata = (version, metadata) => ({
+    version,
+    manifestBytes: Buffer.from(metadata.manifestBytes),
+    signatureBytes: Buffer.from(metadata.signatureBytes)
+  });
 
   return {
     setExpectedVersion(version) {
       expectedVersion = isVersion(version) ? version : null;
+      signedMetadata = null;
       verifiedDownload = null;
     },
     async verifyCodeSignature(_publisherNames, installerPath) {
+      signedMetadata = null;
       verifiedDownload = null;
       const version = expectedVersion;
       if (!version) return SIGNATURE_FAILURE;
       try {
         const metadata = await loadMetadata(version);
-        await verifyUpdateArtifact({ ...metadata, expectedVersion: version, installerPath, publicKey });
-        verifiedDownload = {
-          version,
-          installerPath: path.resolve(installerPath),
-          manifestBytes: Buffer.from(metadata.manifestBytes),
-          signatureBytes: Buffer.from(metadata.signatureBytes)
-        };
+        await verifyUpdateArtifact({
+          ...metadata,
+          expectedVersion: version,
+          installerPath,
+          publicKey,
+          allowTemporaryFilename: true
+        });
+        signedMetadata = copyMetadata(version, metadata);
         return null;
       } catch {
         return SIGNATURE_FAILURE;
+      }
+    },
+    async verifyDownloadedFile(version, installerPath) {
+      verifiedDownload = null;
+      if (!isVersion(version) || version !== expectedVersion) throw new Error(SIGNATURE_FAILURE);
+      try {
+        const metadata = signedMetadata?.version === version ? signedMetadata : await loadMetadata(version);
+        await verifyUpdateArtifact({ ...metadata, expectedVersion: version, installerPath, publicKey });
+        signedMetadata = copyMetadata(version, metadata);
+        verifiedDownload = {
+          ...signedMetadata,
+          installerPath: path.resolve(installerPath)
+        };
+      } catch {
+        throw new Error(SIGNATURE_FAILURE);
       }
     },
     async verifyBeforeInstall(version) {

@@ -9,6 +9,13 @@ try {
   // Keep the first-run failure at the behavioral assertion until the service exists.
 }
 
+async function waitForTerminalStatus(service) {
+  while (true) {
+    const status = service.getStatus();
+    if (status.state === 'downloaded' || status.state === 'error') return status;
+    await new Promise(resolve => setImmediate(resolve));
+  }
+}
 test('update service verifies downloaded releases before allowing installation', async () => {
   assert.equal(typeof createUpdateService, 'function', 'packaged updater service must be available');
   if (typeof createUpdateService !== 'function') return;
@@ -19,6 +26,7 @@ test('update service verifies downloaded releases before allowing installation',
   const versions = [];
   const installChecks = [];
   const sequence = [];
+  const finalDownloads = [];
   updater.checkForUpdates = async () => {};
   updater.quitAndInstall = (...args) => {
     sequence.push('install');
@@ -27,6 +35,7 @@ test('update service verifies downloaded releases before allowing installation',
   const signatureVerifier = {
     setExpectedVersion: (version) => versions.push(version),
     verifyCodeSignature: async () => null,
+    verifyDownloadedFile: async (version, installerPath) => finalDownloads.push([version, installerPath]),
     verifyBeforeInstall: async (version) => {
       installChecks.push(version);
       sequence.push('verified');
@@ -52,7 +61,9 @@ test('update service verifies downloaded releases before allowing installation',
   assert.deepEqual(service.getStatus(), { state: 'downloading', version: '1.0.2', percent: 100 });
   assert.deepEqual(versions, ['1.0.2']);
 
-  updater.emit('update-downloaded', { version: '1.0.2' });
+  updater.emit('update-downloaded', { version: '1.0.2', downloadedFile: 'Cands-Optimizer-Setup-1.0.2.exe' });
+  await waitForTerminalStatus(service);
+  assert.deepEqual(finalDownloads, [['1.0.2', 'Cands-Optimizer-Setup-1.0.2.exe']]);
   assert.deepEqual(service.getStatus(), { state: 'downloaded', version: '1.0.2', percent: 100 });
   assert.equal(await service.install(), true);
   assert.deepEqual(installs, [[false, true]]);
@@ -81,11 +92,13 @@ test('a failed final signature check never runs the installer', async () => {
     signatureVerifier: {
       setExpectedVersion() {},
       verifyCodeSignature: async () => null,
+      verifyDownloadedFile: async () => {},
       verifyBeforeInstall: async () => { throw new Error('tampered update'); }
     }
   });
   updater.emit('update-available', { version: '1.0.2' });
-  updater.emit('update-downloaded', { version: '1.0.2' });
+  updater.emit('update-downloaded', { version: '1.0.2', downloadedFile: 'Cands-Optimizer-Setup-1.0.2.exe' });
+  await waitForTerminalStatus(service);
 
   assert.equal(await service.install(), false);
   assert.equal(installs, 0);
@@ -137,6 +150,7 @@ test('manual update checks do not restart a release download', async () => {
     signatureVerifier: {
       setExpectedVersion: (version) => expectedVersions.push(version),
       verifyCodeSignature: async () => null,
+      verifyDownloadedFile: async () => {},
       verifyBeforeInstall: async () => {}
     }
   });

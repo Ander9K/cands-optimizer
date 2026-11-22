@@ -104,6 +104,7 @@ test('the install guard rechecks the verified file before execution', async (t) 
   guard.setExpectedVersion(version);
 
   assert.equal(await guard.verifyCodeSignature([], installerPath), null);
+  await guard.verifyDownloadedFile(version, installerPath);
   await assert.doesNotReject(() => guard.verifyBeforeInstall(version));
   await writeFile(installerPath, Buffer.from('tampered installer bytes'));
   await assert.rejects(() => guard.verifyBeforeInstall(version), /verify|hash|signature/i);

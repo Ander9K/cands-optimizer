@@ -14,6 +14,7 @@ export function createUpdateService({ updater, isPackaged, publish, beforeInstal
   if (isPackaged && (
     typeof signatureVerifier?.setExpectedVersion !== 'function' ||
     typeof signatureVerifier?.verifyCodeSignature !== 'function' ||
+    typeof signatureVerifier?.verifyDownloadedFile !== 'function' ||
     typeof signatureVerifier?.verifyBeforeInstall !== 'function'
   )) {
     throw new Error('A signed update signature verifier is required for packaged builds');
@@ -21,6 +22,7 @@ export function createUpdateService({ updater, isPackaged, publish, beforeInstal
   let status = { ...(isPackaged ? INITIAL : DISABLED) };
   let checking = false;
   let installing = false;
+  let verificationGeneration = 0;
   const listeners = [];
 
   const setStatus = (next) => {
@@ -39,17 +41,36 @@ export function createUpdateService({ updater, isPackaged, publish, beforeInstal
     updater.verifyUpdateCodeSignature = signatureVerifier.verifyCodeSignature;
     listen('checking-for-update', () => setStatus({ state: 'checking', version: null, percent: null }));
     listen('update-available', (info) => {
+      verificationGeneration += 1;
       const version = versionOf(info);
       signatureVerifier.setExpectedVersion(version);
       setStatus({ state: 'available', version, percent: null });
     });
     listen('update-not-available', () => {
+      verificationGeneration += 1;
       signatureVerifier.setExpectedVersion(null);
       setStatus({ state: 'current', version: null, percent: null });
     });
     listen('download-progress', (progress) => setStatus({ state: 'downloading', version: status.version, percent: progressOf(progress) }));
-    listen('update-downloaded', (info) => setStatus({ state: 'downloaded', version: versionOf(info) || status.version, percent: 100 }));
+    listen('update-downloaded', (info) => {
+      const version = versionOf(info) || status.version;
+      const downloadedFile = typeof info?.downloadedFile === 'string' ? info.downloadedFile : null;
+      const generation = ++verificationGeneration;
+      setStatus({ state: 'downloading', version, percent: 100 });
+      Promise.resolve()
+        .then(() => signatureVerifier.verifyDownloadedFile(version, downloadedFile))
+        .then(() => {
+          if (generation !== verificationGeneration) return;
+          setStatus({ state: 'downloaded', version, percent: 100 });
+        })
+        .catch(() => {
+          if (generation !== verificationGeneration) return;
+          signatureVerifier.setExpectedVersion(null);
+          setStatus({ state: 'error', version: null, percent: null });
+        });
+    });
     listen('error', () => {
+      verificationGeneration += 1;
       signatureVerifier.setExpectedVersion(null);
       setStatus({ state: 'error', version: null, percent: null });
     });
@@ -87,6 +108,7 @@ export function createUpdateService({ updater, isPackaged, publish, beforeInstal
       }
     },
     dispose() {
+      verificationGeneration += 1;
       for (const [event, handler] of listeners) updater.removeListener(event, handler);
       listeners.length = 0;
     }
