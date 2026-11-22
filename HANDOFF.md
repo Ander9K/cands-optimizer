@@ -8,7 +8,7 @@
 - **Private source:** [Ander9K/cands-optimizer](https://github.com/Ander9K/cands-optimizer), default branch `master`.
 - **Public updater/download feed:** [Ander9K/cands-optimizer-updates](https://github.com/Ander9K/cands-optimizer-updates).
 - GitHub Actions recognizes `.github/workflows/release.yml` as active.
-- Base source commit before this implementation: `ac429953ce327bad19a85d388153de9a71fc75bd`; Ed25519 update implementation commit: `f6437f73f7482e1b01c4d67300f79b11b2a72795`.
+- Base source commit before this implementation: `ac429953ce327bad19a85d388153de9a71fc75bd`; Ed25519 update implementation commit: `f6437f73f7482e1b01c4d67300f79b11b2a72795`; updater lifecycle fix: `c4235f75eeb2ff54e03232e1e8c557a7af270a4e`.
 - A new Ed25519 keypair was created for update metadata. Its private key is stored outside the repository at `C:\Users\Ander2K\.cands-optimizer-update-signing\ed25519-private.pem`; the matching `UPDATE_SIGNING_PRIVATE_KEY_BASE64` Actions secret is configured on the private source repo. Never commit or print the private key.
 
 ## Work completed
@@ -34,6 +34,7 @@
 - `ce1424d313d3` — Azure Trusted Signing release configuration.
 - `2efd1d86cf03` — narrowed Azure credentials to the build step.
 - `f6437f73f748` — Ed25519-authenticated update manifests and prerelease release workflow.
+- `c4235f75eeb2` — verify final NSIS update files on fresh downloads and cache hits.
 
 ## Unsigned 1.0.1 release
 
