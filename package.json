@@ -1,6 +1,6 @@
 {
   "name": "cands-optimizer",
-  "version": "1.0.1",
+  "version": "1.0.2",
   "description": "Cands Optimizer - Autonomous, fully-reversible Windows Optimization Suite",
   "productName": "Cands Optimizer",
   "repository": {
@@ -14,7 +14,8 @@
     "start": "electron .",
     "server": "node src/server.js",
     "package": "electron-builder --win nsis --publish never --config electron-builder.config.cjs",
-    "package:dir": "electron-builder --win dir --publish never"
+    "package:dir": "electron-builder --win dir --publish never",
+    "update:sign": "node scripts/sign-update-manifest.mjs"
   },
   "keywords": [
     "optimizer",
@@ -55,13 +56,15 @@
       ],
       "icon": "build/icon.ico",
       "requestedExecutionLevel": "requireAdministrator",
-      "forceCodeSigning": true,
+      "forceCodeSigning": false,
+      "verifyUpdateCodeSignature": true,
       "publish": [
         {
           "provider": "github",
           "owner": "Ander9K",
           "repo": "cands-optimizer-updates",
-          "releaseType": "release"
+          "releaseType": "prerelease",
+          "publisherName": ["Cands Optimizer Ed25519 update manifest"]
         }
       ]
     },

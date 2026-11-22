@@ -4,8 +4,11 @@ import { fileURLToPath } from 'node:url';
 import { createServer } from '../src/server.js';
 import electronUpdater from 'electron-updater';
 import { createUpdateService } from './update-service.mjs';
+import { createEd25519UpdateVerifier } from './update-signature.mjs';
+import { UPDATE_PUBLIC_KEY } from './update-public-key.mjs';
 
 const { autoUpdater } = electronUpdater;
+const updateSignatureVerifier = createEd25519UpdateVerifier({ publicKey: UPDATE_PUBLIC_KEY });
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const iconPath = path.join(here, '..', 'build', 'icon.png');
@@ -90,6 +93,7 @@ function startUpdateService() {
   updateService = createUpdateService({
     updater: autoUpdater,
     isPackaged: app.isPackaged,
+    signatureVerifier: updateSignatureVerifier,
     publish: (status) => {
       if (win && !win.isDestroyed() && !win.webContents.isDestroyed()) {
         win.webContents.send('cands:updates:status', status);

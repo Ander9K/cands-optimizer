@@ -10,7 +10,14 @@ function progressOf(progress) {
   return Number.isFinite(value) ? Math.round(Math.min(100, Math.max(0, value))) : 0;
 }
 
-export function createUpdateService({ updater, isPackaged, publish, beforeInstall = async () => {} }) {
+export function createUpdateService({ updater, isPackaged, publish, beforeInstall = async () => {}, signatureVerifier }) {
+  if (isPackaged && (
+    typeof signatureVerifier?.setExpectedVersion !== 'function' ||
+    typeof signatureVerifier?.verifyCodeSignature !== 'function' ||
+    typeof signatureVerifier?.verifyBeforeInstall !== 'function'
+  )) {
+    throw new Error('A signed update signature verifier is required for packaged builds');
+  }
   let status = { ...(isPackaged ? INITIAL : DISABLED) };
   let checking = false;
   let installing = false;
@@ -28,18 +35,30 @@ export function createUpdateService({ updater, isPackaged, publish, beforeInstal
   if (isPackaged) {
     updater.autoDownload = true;
     updater.autoInstallOnAppQuit = false;
+    updater.allowPrerelease = true;
+    updater.verifyUpdateCodeSignature = signatureVerifier.verifyCodeSignature;
     listen('checking-for-update', () => setStatus({ state: 'checking', version: null, percent: null }));
-    listen('update-available', (info) => setStatus({ state: 'available', version: versionOf(info), percent: null }));
-    listen('update-not-available', () => setStatus({ state: 'current', version: null, percent: null }));
+    listen('update-available', (info) => {
+      const version = versionOf(info);
+      signatureVerifier.setExpectedVersion(version);
+      setStatus({ state: 'available', version, percent: null });
+    });
+    listen('update-not-available', () => {
+      signatureVerifier.setExpectedVersion(null);
+      setStatus({ state: 'current', version: null, percent: null });
+    });
     listen('download-progress', (progress) => setStatus({ state: 'downloading', version: status.version, percent: progressOf(progress) }));
     listen('update-downloaded', (info) => setStatus({ state: 'downloaded', version: versionOf(info) || status.version, percent: 100 }));
-    listen('error', () => setStatus({ state: 'error', version: null, percent: null }));
+    listen('error', () => {
+      signatureVerifier.setExpectedVersion(null);
+      setStatus({ state: 'error', version: null, percent: null });
+    });
   }
 
   return {
     getStatus: () => ({ ...status }),
     async check() {
-      if (!isPackaged || checking || installing || status.state === 'downloaded') return { ...status };
+      if (!isPackaged || checking || installing || status.state === 'available' || status.state === 'downloading' || status.state === 'downloaded') return { ...status };
       checking = true;
       setStatus({ state: 'checking', version: null, percent: null });
       try {
@@ -58,6 +77,7 @@ export function createUpdateService({ updater, isPackaged, publish, beforeInstal
       setStatus({ state: 'installing', version, percent: 100 });
       try {
         await beforeInstall();
+        await signatureVerifier.verifyBeforeInstall(version);
         updater.quitAndInstall(false, true);
         return true;
       } catch {
